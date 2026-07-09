@@ -541,7 +541,7 @@
   "nodes.common.pluginNotInstalled": "Tích hợp chưa được cài đặt",
   "nodes.common.pluginsNotInstalled": "{{count}} tích hợp chưa được cài đặt",
   "nodes.common.retry.maxRetries": "Số lần thử lại tối đa",
-  "nodes.common.retry.ms": "Ms",
+  "nodes.common.retry.ms": "ms",
   "nodes.common.retry.retries": "{{num}} Thử lại",
   "nodes.common.retry.retry": "Thử lại",
   "nodes.common.retry.retryFailed": "Thử lại không thành công",

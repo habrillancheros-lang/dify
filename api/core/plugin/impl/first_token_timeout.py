@@ -45,25 +45,42 @@ class FirstTokenWatchdog:
     First-token-only: it is disarmed as soon as the first token arrives, so later tokens
     are never limited. ``fired`` lets the caller tell a timeout abort apart from a genuine
     transport error.
+
+    ``fire`` (timer thread) and ``disarm`` (consumer thread) are mutually exclusive: the
+    first to settle wins, so a token arriving right on the deadline is never both yielded
+    and aborted, and ``fired`` reliably means "timed out before the first token".
     """
 
     def __init__(self, seconds: float) -> None:
         self._seconds = seconds
         self._timer: threading.Timer | None = None
+        self._response: httpx.Response | None = None
+        self._lock = threading.Lock()
+        self._settled = False
         self.fired = False
 
     def arm(self, response: httpx.Response) -> None:
-        timer = threading.Timer(self._seconds, self._fire, args=(response,))
+        self._response = response
+        timer = threading.Timer(self._seconds, self._fire)
         timer.daemon = True
         self._timer = timer
         timer.start()
 
-    def _fire(self, response: httpx.Response) -> None:
-        self.fired = True
+    def _fire(self) -> None:
+        with self._lock:
+            if self._settled:
+                return
+            self._settled = True
+            self.fired = True
         logger.warning("First token not received within %ss; aborting plugin daemon stream", self._seconds)
-        _abort_response(response)
+        if self._response is not None:
+            _abort_response(self._response)
 
     def disarm(self) -> None:
+        with self._lock:
+            if self._settled:
+                return
+            self._settled = True
         if self._timer is not None:
             self._timer.cancel()
             self._timer = None

@@ -165,6 +165,25 @@ def _guarded_stream(
         first_token_timeout_ctx.reset(token)
 
 
+def _with_first_token_timeout[T](first_token_timeout: float | None, invoke: Callable[[], T]) -> T:
+    """Run ``invoke`` with the first-token-timeout ContextVar applied.
+
+    A streaming result is lazy, so its generator is wrapped to keep the ContextVar set
+    during iteration; a non-stream result is produced eagerly under the gate. A
+    non-positive timeout (None / 0 / negative) is treated as disabled.
+    """
+    if first_token_timeout is None or first_token_timeout <= 0:
+        return invoke()
+    token = first_token_timeout_ctx.set(first_token_timeout)
+    try:
+        result = invoke()
+    finally:
+        first_token_timeout_ctx.reset(token)
+    if isinstance(result, Generator):
+        return cast("T", _guarded_stream(first_token_timeout, result))
+    return result
+
+
 class DifyPreparedLLM(LLMProtocol):
     """Workflow-layer adapter that hides the full `ModelInstance` API from `graphon` nodes."""
 
@@ -246,32 +265,17 @@ class DifyPreparedLLM(LLMProtocol):
         stream: bool,
         first_token_timeout: float | None = None,
     ) -> LLMResult | Generator[LLMResultChunk, None, None]:
-        if first_token_timeout is None:
-            return self._model_instance.invoke_llm(
+        return _with_first_token_timeout(
+            first_token_timeout,
+            lambda: self._model_instance.invoke_llm(
                 prompt_messages=list(prompt_messages),
                 model_parameters=dict(model_parameters),
                 tools=list(tools or []),
                 stop=list(stop or []),
                 stream=stream,
                 request_metadata=self._request_metadata,
-            )
-        # A non-stream call collapses the daemon stream eagerly inside invoke_llm, so the
-        # gate must be set around the call; a stream call is lazy, so wrap its generator.
-        token = first_token_timeout_ctx.set(first_token_timeout)
-        try:
-            result = self._model_instance.invoke_llm(
-                prompt_messages=list(prompt_messages),
-                model_parameters=dict(model_parameters),
-                tools=list(tools or []),
-                stop=list(stop or []),
-                stream=stream,
-                request_metadata=self._request_metadata,
-            )
-        finally:
-            first_token_timeout_ctx.reset(token)
-        if isinstance(result, Generator):
-            return _guarded_stream(first_token_timeout, result)
-        return result
+            ),
+        )
 
     @overload
     def invoke_llm_with_structured_output(
@@ -308,8 +312,9 @@ class DifyPreparedLLM(LLMProtocol):
         stream: bool,
         first_token_timeout: float | None = None,
     ) -> LLMResultWithStructuredOutput | Generator[LLMResultChunkWithStructuredOutput, None, None]:
-        if first_token_timeout is None:
-            return invoke_llm_with_structured_output(
+        return _with_first_token_timeout(
+            first_token_timeout,
+            lambda: invoke_llm_with_structured_output(
                 provider=self.provider,
                 model_schema=self.get_model_schema(),
                 model_instance=self._model_instance,
@@ -318,25 +323,8 @@ class DifyPreparedLLM(LLMProtocol):
                 model_parameters=model_parameters,
                 stop=list(stop or []),
                 stream=stream,
-            )
-        # See invoke_llm: gate the eager non-stream call, wrap the lazy stream generator.
-        token = first_token_timeout_ctx.set(first_token_timeout)
-        try:
-            result = invoke_llm_with_structured_output(
-                provider=self.provider,
-                model_schema=self.get_model_schema(),
-                model_instance=self._model_instance,
-                prompt_messages=prompt_messages,
-                json_schema=json_schema,
-                model_parameters=model_parameters,
-                stop=list(stop or []),
-                stream=stream,
-            )
-        finally:
-            first_token_timeout_ctx.reset(token)
-        if isinstance(result, Generator):
-            return _guarded_stream(first_token_timeout, result)
-        return result
+            ),
+        )
 
     @override
     def is_structured_output_parse_error(self, error: Exception) -> bool:

@@ -199,3 +199,105 @@ def test_stream_request_does_not_arm_watchdog_when_timeout_unset(mocker: MockerF
 
     assert result == ["hello", "world"]
     watchdog_cls.assert_not_called()
+
+
+def test_stream_request_treats_zero_timeout_as_disabled(mocker: MockerFixture) -> None:
+    client = BasePluginClient()
+    mocker.patch("httpx.Client.stream", return_value=_PlainStream([b"data: hello"]))
+    watchdog_cls = mocker.patch("core.plugin.impl.base.FirstTokenWatchdog")
+    first_token_timeout_ctx.set(0.0)  # 0 = off; must not arm a 0-second timer
+
+    result = list(client._stream_request("POST", "plugin/tenant/stream", data={"k": "v"}))
+
+    assert result == ["hello"]
+    watchdog_cls.assert_not_called()
+
+
+class _CleanEofOnAbortStream:
+    """iter_lines() that blocks until aborted, then ends cleanly (no exception).
+
+    Reproduces the case where the socket shutdown yields a graceful EOF rather than a
+    transport error, so the timeout must be surfaced by the post-`with` backstop.
+    """
+
+    def __init__(self) -> None:
+        self._aborted = threading.Event()
+        self.closed = False
+        self.extensions: dict[str, object] = {}
+
+    def __enter__(self) -> "_CleanEofOnAbortStream":
+        return self
+
+    def __exit__(self, *exc: object) -> bool:
+        return False
+
+    def close(self) -> None:
+        self.closed = True
+        self._aborted.set()
+
+    def iter_lines(self):
+        self._aborted.wait(timeout=30)
+        return  # clean end, no error raised
+        yield  # pragma: no cover - make this a generator
+
+
+def test_stream_request_raises_on_clean_eof_after_watchdog_fires(mocker: MockerFixture) -> None:
+    client = BasePluginClient()
+    stream = _CleanEofOnAbortStream()
+    mocker.patch("httpx.Client.stream", return_value=stream)
+    first_token_timeout_ctx.set(0.3)
+
+    started = time.monotonic()
+    with pytest.raises(FirstTokenTimeoutError):
+        list(client._stream_request("POST", "plugin/tenant/stream", data={"k": "v"}))
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 5.0
+    assert stream.closed is True
+
+
+def test_watchdog_aborts_a_real_blocked_httpx_stream() -> None:
+    """End-to-end: socket.shutdown must unblock a genuinely blocked sync iter_lines().
+
+    Guards the core mechanism against httpx/transport changes and proves the abort
+    surfaces as a real httpx.RequestError (not just the hardcoded one in the mocks).
+    """
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    listener.listen(1)
+
+    def _serve() -> None:
+        conn, _ = listener.accept()
+        try:
+            conn.recv(65536)
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n")
+            time.sleep(5)  # accept the request, never send the first token
+        finally:
+            conn.close()
+
+    threading.Thread(target=_serve, daemon=True).start()
+
+    client = httpx.Client(timeout=httpx.Timeout(30.0))
+    watchdog = FirstTokenWatchdog(0.4)
+    raised: BaseException | None = None
+    started = time.monotonic()
+    try:
+        with client.stream("GET", f"http://127.0.0.1:{port}/") as response:
+            watchdog.arm(response)
+            try:
+                for _line in response.iter_lines():
+                    pass
+            except httpx.RequestError as exc:
+                raised = exc
+            finally:
+                watchdog.disarm()
+    finally:
+        client.close()
+        listener.close()
+    elapsed = time.monotonic() - started
+
+    assert watchdog.fired is True
+    assert raised is not None  # the shutdown surfaced as an httpx.RequestError
+    assert elapsed < 3.0  # unblocked at ~0.4s, not the 30s httpx read timeout

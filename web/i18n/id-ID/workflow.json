@@ -541,7 +541,7 @@
   "nodes.common.pluginNotInstalled": "Integrasi tidak terpasang",
   "nodes.common.pluginsNotInstalled": "{{count}} integrasi tidak terpasang",
   "nodes.common.retry.maxRetries": "percobaan ulang maks",
-  "nodes.common.retry.ms": "Ms",
+  "nodes.common.retry.ms": "ms",
   "nodes.common.retry.retries": "{{num}} Percobaan Ulang",
   "nodes.common.retry.retry": "Pengulangan",
   "nodes.common.retry.retryFailed": "Coba lagi gagal",

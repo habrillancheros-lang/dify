@@ -541,7 +541,7 @@
   "nodes.common.pluginNotInstalled": "Integracja nie jest zainstalowana",
   "nodes.common.pluginsNotInstalled": "{{count}} wtyczek niezainstalowanych",
   "nodes.common.retry.maxRetries": "Maksymalna liczba ponownych prób",
-  "nodes.common.retry.ms": "Ms",
+  "nodes.common.retry.ms": "ms",
   "nodes.common.retry.retries": "{{num}} Ponownych prób",
   "nodes.common.retry.retry": "Ponów próbę",
   "nodes.common.retry.retryFailed": "Ponawianie próby nie powiodło się",

@@ -197,7 +197,14 @@ class BasePluginClient:
             stream_kwargs["content"] = prepared_data
 
         first_token_timeout = first_token_timeout_ctx.get()
-        watchdog = FirstTokenWatchdog(first_token_timeout) if first_token_timeout is not None else None
+        # Non-positive (None / 0 / negative) means disabled.
+        watchdog = (
+            FirstTokenWatchdog(first_token_timeout)
+            if first_token_timeout is not None and first_token_timeout > 0
+            else None
+        )
+        first_token_seen = False
+        timeout_message = f"The first token was not received within {first_token_timeout}s."
 
         try:
             with _httpx_client.stream(**stream_kwargs) as response:
@@ -215,13 +222,18 @@ class BasePluginClient:
                             # First token arrived: stop limiting; later tokens are never gated.
                             if watchdog is not None:
                                 watchdog.disarm()
+                            first_token_seen = True
                             yield line
                 finally:
                     if watchdog is not None:
                         watchdog.disarm()
+            # Aborting the socket can end the stream with a clean EOF instead of an error;
+            # surface the timeout here so a first-token cut never ends as a silent empty stream.
+            if watchdog is not None and watchdog.fired and not first_token_seen:
+                raise FirstTokenTimeoutError(timeout_message)
         except httpx.RequestError as e:
-            if watchdog is not None and watchdog.fired:
-                raise FirstTokenTimeoutError(f"The first token was not received within {first_token_timeout}s.") from e
+            if watchdog is not None and watchdog.fired and not first_token_seen:
+                raise FirstTokenTimeoutError(timeout_message) from e
             logger.exception("Stream request to Plugin Daemon Service failed")
             raise PluginDaemonInnerError(code=-500, message="Request to Plugin Daemon Service failed")
 

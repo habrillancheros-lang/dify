@@ -541,7 +541,7 @@
   "nodes.common.pluginNotInstalled": "Integration ist nicht installiert",
   "nodes.common.pluginsNotInstalled": "{{count}} Integrationen nicht installiert",
   "nodes.common.retry.maxRetries": "Max. Wiederholungen",
-  "nodes.common.retry.ms": "Frau",
+  "nodes.common.retry.ms": "ms",
   "nodes.common.retry.retries": "{{num}} Wiederholungen",
   "nodes.common.retry.retry": "Wiederholen",
   "nodes.common.retry.retryFailed": "Wiederholung fehlgeschlagen",
