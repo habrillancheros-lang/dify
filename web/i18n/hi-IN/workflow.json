@@ -843,6 +843,8 @@
   "nodes.llm.context": "संदर्भ",
   "nodes.llm.contextTooltip": "संदर्भ के रूप में ज्ञान आयात कर सकते हैं",
   "nodes.llm.files": "फाइलें",
+  "nodes.llm.firstTokenTimeout": "पहला टोकन टाइमआउट",
+  "nodes.llm.firstTokenTimeoutTooltip": "पहले टोकन की प्रतीक्षा का अधिकतम समय (मिलीसेकंड)। 0 इसे अक्षम करता है; टाइमआउट पर नोड विफल होता है और अपनी त्रुटि-प्रबंधन रणनीति का पालन करता है।",
   "nodes.llm.jsonSchema.addChildField": "बच्चे का क्षेत्र जोड़ें",
   "nodes.llm.jsonSchema.addField": "क्षेत्र जोड़ें",
   "nodes.llm.jsonSchema.apply": "लागू करें",

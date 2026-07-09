@@ -843,6 +843,8 @@
   "nodes.llm.context": "kontekst",
   "nodes.llm.contextTooltip": "Możesz zaimportować wiedzę jako kontekst",
   "nodes.llm.files": "Pliki",
+  "nodes.llm.firstTokenTimeout": "limit czasu pierwszego tokena",
+  "nodes.llm.firstTokenTimeoutTooltip": "Maksymalny czas oczekiwania na pierwszy token w milisekundach. 0 wyłącza; po przekroczeniu limitu węzeł kończy się błędem i stosuje swoją strategię obsługi błędów.",
   "nodes.llm.jsonSchema.addChildField": "Dodaj pole dziecka",
   "nodes.llm.jsonSchema.addField": "Dodaj pole",
   "nodes.llm.jsonSchema.apply": "Zastosować",

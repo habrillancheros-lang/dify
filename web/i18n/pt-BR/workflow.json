@@ -843,6 +843,8 @@
   "nodes.llm.context": "contexto",
   "nodes.llm.contextTooltip": "Você pode importar Conhecimento como contexto",
   "nodes.llm.files": "Arquivos",
+  "nodes.llm.firstTokenTimeout": "tempo limite do primeiro token",
+  "nodes.llm.firstTokenTimeoutTooltip": "Tempo máximo de espera pelo primeiro token, em milissegundos. 0 desativa; ao expirar, o nó falha e segue sua estratégia de tratamento de erros.",
   "nodes.llm.jsonSchema.addChildField": "Adicionar Campo de Criança",
   "nodes.llm.jsonSchema.addField": "Adicionar Campo",
   "nodes.llm.jsonSchema.apply": "Aplicar",

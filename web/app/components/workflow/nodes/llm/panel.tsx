@@ -1,6 +1,7 @@
 import type { FC } from 'react'
 import type { LLMNodeType } from './types'
 import type { NodePanelProps } from '@/app/components/workflow/types'
+import { Input } from '@langgenius/dify-ui/input'
 import { toast } from '@langgenius/dify-ui/toast'
 import * as React from 'react'
 import { useCallback } from 'react'
@@ -41,6 +42,7 @@ const Panel: FC<NodePanelProps<LLMNodeType>> = ({
     handleModelChanged,
     hasSetBlockStatus,
     handleCompletionParamsChange,
+    handleFirstTokenTimeoutChange,
     handleContextVarChange,
     filterInputVar,
     filterVar,
@@ -237,6 +239,28 @@ const Panel: FC<NodePanelProps<LLMNodeType>> = ({
           onChange={handleReasoningFormatChange}
           readonly={readOnly}
         />
+
+        {/* First token timeout */}
+        <Field
+          title={t(`${i18nPrefix}.firstTokenTimeout`, { ns: 'workflow' })}
+          tooltip={t(`${i18nPrefix}.firstTokenTimeoutTooltip`, { ns: 'workflow' })!}
+        >
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              className="grow"
+              value={inputs.invocation?.first_token_timeout ?? 0}
+              onValueChange={value => handleFirstTokenTimeoutChange(Number.parseInt(value, 10))}
+              min={0}
+              max={30000}
+              disabled={readOnly}
+              aria-label={t(`${i18nPrefix}.firstTokenTimeout`, { ns: 'workflow' })}
+            />
+            <span className="shrink-0 system-xs-regular text-text-tertiary">
+              {t('nodes.common.retry.ms', { ns: 'workflow' })}
+            </span>
+          </div>
+        </Field>
       </div>
       <PanelOutputSection
         readOnly={readOnly}

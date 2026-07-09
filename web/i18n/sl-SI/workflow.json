@@ -843,6 +843,8 @@
   "nodes.llm.context": "kontekst",
   "nodes.llm.contextTooltip": "Lahko uvažate znanje kot kontekst",
   "nodes.llm.files": "Datoteke",
+  "nodes.llm.firstTokenTimeout": "časovna omejitev prvega žetona",
+  "nodes.llm.firstTokenTimeoutTooltip": "Najdaljši čas čakanja na prvi žeton v milisekundah. 0 ga onemogoči; ob poteku vozlišče spodleti in sledi svoji strategiji obravnave napak.",
   "nodes.llm.jsonSchema.addChildField": "Dodaj polje za otroka",
   "nodes.llm.jsonSchema.addField": "Dodaj polje",
   "nodes.llm.jsonSchema.apply": "Uporabi",

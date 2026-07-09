@@ -843,6 +843,8 @@
   "nodes.llm.context": "контекст",
   "nodes.llm.contextTooltip": "Вы можете импортировать знания как контекст",
   "nodes.llm.files": "Файлы",
+  "nodes.llm.firstTokenTimeout": "тайм-аут первого токена",
+  "nodes.llm.firstTokenTimeoutTooltip": "Максимальное время ожидания первого токена в миллисекундах. 0 отключает; при таймауте узел завершается с ошибкой и следует своей стратегии обработки ошибок.",
   "nodes.llm.jsonSchema.addChildField": "Добавить поле ребенка",
   "nodes.llm.jsonSchema.addField": "Добавить поле",
   "nodes.llm.jsonSchema.apply": "Подать заявку",

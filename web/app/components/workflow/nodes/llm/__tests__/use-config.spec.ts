@@ -267,6 +267,26 @@ describe('llm/use-config', () => {
     expect(appendDefaultPromptConfig).not.toHaveBeenCalled()
   })
 
+  it('writes first_token_timeout into invocation and clamps it to [0, 30000]', () => {
+    const { result } = renderHook(() => useConfig('llm-node', inputRef.current))
+
+    setInputs.mockClear()
+    act(() => {
+      result.current.handleFirstTokenTimeoutChange(1500)
+    })
+    expect(setInputs).toHaveBeenCalledWith(expect.objectContaining({
+      invocation: expect.objectContaining({ first_token_timeout: 1500 }),
+    }))
+
+    setInputs.mockClear()
+    act(() => {
+      result.current.handleFirstTokenTimeoutChange(99999)
+    })
+    expect(setInputs).toHaveBeenCalledWith(expect.objectContaining({
+      invocation: expect.objectContaining({ first_token_timeout: 30000 }),
+    }))
+  })
+
   it('hydrates the model from the current provider, appends mode-specific defaults, and triggers the vision follow-up effect', async () => {
     inputRef.current = createPayload({
       model: {

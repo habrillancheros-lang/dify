@@ -843,6 +843,8 @@
   "nodes.llm.context": "bağlam",
   "nodes.llm.contextTooltip": "Bağlam olarak Bilgi ekleyebilirsiniz",
   "nodes.llm.files": "Dosyalar",
+  "nodes.llm.firstTokenTimeout": "ilk token zaman aşımı",
+  "nodes.llm.firstTokenTimeoutTooltip": "İlk token için maksimum bekleme süresi (milisaniye). 0 devre dışı bırakır; zaman aşımında düğüm başarısız olur ve hata işleme stratejisini uygular.",
   "nodes.llm.jsonSchema.addChildField": "Çocuk Alanı Ekle",
   "nodes.llm.jsonSchema.addField": "Alan Ekle",
   "nodes.llm.jsonSchema.apply": "Uygula",

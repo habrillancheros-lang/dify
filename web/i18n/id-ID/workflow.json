@@ -843,6 +843,8 @@
   "nodes.llm.context": "konteks",
   "nodes.llm.contextTooltip": "Anda dapat mengimpor Pengetahuan sebagai konteks",
   "nodes.llm.files": "File",
+  "nodes.llm.firstTokenTimeout": "batas waktu token pertama",
+  "nodes.llm.firstTokenTimeoutTooltip": "Waktu tunggu maksimum untuk token pertama, dalam milidetik. 0 menonaktifkannya; saat waktu habis, node gagal dan mengikuti strategi penanganan kesalahannya.",
   "nodes.llm.jsonSchema.addChildField": "Tambahkan Bidang Anak",
   "nodes.llm.jsonSchema.addField": "Tambahkan Bidang",
   "nodes.llm.jsonSchema.apply": "Berlaku",

@@ -843,6 +843,8 @@
   "nodes.llm.context": "コンテキスト",
   "nodes.llm.contextTooltip": "ナレッジベースをコンテキストとして利用",
   "nodes.llm.files": "ファイル",
+  "nodes.llm.firstTokenTimeout": "最初のトークンのタイムアウト",
+  "nodes.llm.firstTokenTimeoutTooltip": "最初のトークンを待つ最大時間(ミリ秒)。0 で無効。タイムアウト時はノードが失敗し、エラー処理戦略に従います。",
   "nodes.llm.jsonSchema.addChildField": "サブフィールドを追加",
   "nodes.llm.jsonSchema.addField": "フィールドを追加",
   "nodes.llm.jsonSchema.apply": "適用",

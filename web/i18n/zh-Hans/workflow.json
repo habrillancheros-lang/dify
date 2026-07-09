@@ -843,6 +843,8 @@
   "nodes.llm.context": "上下文",
   "nodes.llm.contextTooltip": "您可以导入知识库作为上下文",
   "nodes.llm.files": "文件",
+  "nodes.llm.firstTokenTimeout": "首个 token 超时",
+  "nodes.llm.firstTokenTimeoutTooltip": "等待首个 token 的最长时间(毫秒)。0 表示关闭;超时后节点失败并按其错误处理策略处理。",
   "nodes.llm.jsonSchema.addChildField": "添加子字段",
   "nodes.llm.jsonSchema.addField": "添加字段",
   "nodes.llm.jsonSchema.apply": "应用",

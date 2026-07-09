@@ -843,6 +843,8 @@
   "nodes.llm.context": "السياق",
   "nodes.llm.contextTooltip": "يمكنك استيراد المعرفة كسياق",
   "nodes.llm.files": "الملفات",
+  "nodes.llm.firstTokenTimeout": "مهلة الرمز الأول",
+  "nodes.llm.firstTokenTimeoutTooltip": "الحد الأقصى لوقت انتظار الرمز الأول بالميلي ثانية. 0 يعطّله؛ عند انتهاء المهلة يفشل العنصر ويتبع استراتيجية معالجة الأخطاء الخاصة به.",
   "nodes.llm.jsonSchema.addChildField": "إضافة حقل فرعي",
   "nodes.llm.jsonSchema.addField": "إضافة حقل",
   "nodes.llm.jsonSchema.apply": "تطبيق",

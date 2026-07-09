@@ -843,6 +843,8 @@
   "nodes.llm.context": "ngữ cảnh",
   "nodes.llm.contextTooltip": "Bạn có thể nhập Kiến thức làm ngữ cảnh",
   "nodes.llm.files": "Tệp",
+  "nodes.llm.firstTokenTimeout": "thời gian chờ token đầu tiên",
+  "nodes.llm.firstTokenTimeoutTooltip": "Thời gian chờ tối đa cho token đầu tiên, tính bằng mili giây. 0 để tắt; khi hết thời gian, node thất bại và tuân theo chiến lược xử lý lỗi của nó.",
   "nodes.llm.jsonSchema.addChildField": "Thêm trường trẻ em",
   "nodes.llm.jsonSchema.addField": "Thêm trường",
   "nodes.llm.jsonSchema.apply": "Áp dụng",

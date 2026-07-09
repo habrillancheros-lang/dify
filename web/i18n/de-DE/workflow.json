@@ -843,6 +843,8 @@
   "nodes.llm.context": "Kontext",
   "nodes.llm.contextTooltip": "Sie können Wissen als Kontext importieren",
   "nodes.llm.files": "Dateien",
+  "nodes.llm.firstTokenTimeout": "Timeout für erstes Token",
+  "nodes.llm.firstTokenTimeoutTooltip": "Maximale Wartezeit auf das erste Token in Millisekunden. 0 deaktiviert es; bei Zeitüberschreitung schlägt der Knoten fehl und folgt seiner Fehlerbehandlungsstrategie.",
   "nodes.llm.jsonSchema.addChildField": "Kindfeld hinzufügen",
   "nodes.llm.jsonSchema.addField": "Feld hinzufügen",
   "nodes.llm.jsonSchema.apply": "Bewerben",

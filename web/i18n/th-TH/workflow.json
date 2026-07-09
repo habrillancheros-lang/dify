@@ -843,6 +843,8 @@
   "nodes.llm.context": "บริบท",
   "nodes.llm.contextTooltip": "คุณสามารถนําเข้าความรู้เป็นบริบทได้",
   "nodes.llm.files": "แฟ้ม",
+  "nodes.llm.firstTokenTimeout": "หมดเวลารอโทเค็นแรก",
+  "nodes.llm.firstTokenTimeoutTooltip": "เวลารอสูงสุดสำหรับโทเค็นแรก (มิลลิวินาที) 0 คือปิดใช้งาน เมื่อหมดเวลา โหนดจะล้มเหลวและทำตามกลยุทธ์การจัดการข้อผิดพลาด",
   "nodes.llm.jsonSchema.addChildField": "เพิ่มฟิลด์เด็ก",
   "nodes.llm.jsonSchema.addField": "เพิ่มฟิลด์",
   "nodes.llm.jsonSchema.apply": "สมัคร",

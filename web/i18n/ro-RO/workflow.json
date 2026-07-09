@@ -843,6 +843,8 @@
   "nodes.llm.context": "context",
   "nodes.llm.contextTooltip": "Puteți importa cunoștințe ca și context",
   "nodes.llm.files": "Fișiere",
+  "nodes.llm.firstTokenTimeout": "timeout pentru primul token",
+  "nodes.llm.firstTokenTimeoutTooltip": "Timpul maxim de așteptare pentru primul token, în milisecunde. 0 îl dezactivează; la expirare, nodul eșuează și urmează strategia sa de gestionare a erorilor.",
   "nodes.llm.jsonSchema.addChildField": "Adăugați câmpul copil",
   "nodes.llm.jsonSchema.addField": "Adaugă câmp",
   "nodes.llm.jsonSchema.apply": "Aplică",

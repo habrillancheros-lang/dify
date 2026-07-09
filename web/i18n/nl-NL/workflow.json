@@ -843,6 +843,8 @@
   "nodes.llm.context": "context",
   "nodes.llm.contextTooltip": "You can import Knowledge as context",
   "nodes.llm.files": "Files",
+  "nodes.llm.firstTokenTimeout": "time-out voor eerste token",
+  "nodes.llm.firstTokenTimeoutTooltip": "Maximale wachttijd op het eerste token, in milliseconden. 0 schakelt het uit; bij time-out mislukt de node en volgt zijn foutafhandelingsstrategie.",
   "nodes.llm.jsonSchema.addChildField": "Add Child Field",
   "nodes.llm.jsonSchema.addField": "Add Field",
   "nodes.llm.jsonSchema.apply": "Apply",

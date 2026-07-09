@@ -843,6 +843,8 @@
   "nodes.llm.context": "زمینه (Context)",
   "nodes.llm.contextTooltip": "می‌توانید دانش را به عنوان زمینه وارد کنید",
   "nodes.llm.files": "فایل‌ها",
+  "nodes.llm.firstTokenTimeout": "مهلت اولین توکن",
+  "nodes.llm.firstTokenTimeoutTooltip": "حداکثر زمان انتظار برای اولین توکن (میلی‌ثانیه). 0 آن را غیرفعال می‌کند؛ در صورت اتمام مهلت، گره ناموفق می‌شود و از استراتژی مدیریت خطای خود پیروی می‌کند.",
   "nodes.llm.jsonSchema.addChildField": "افزودن فیلد فرزند",
   "nodes.llm.jsonSchema.addField": "افزودن فیلد",
   "nodes.llm.jsonSchema.apply": "اعمال",
