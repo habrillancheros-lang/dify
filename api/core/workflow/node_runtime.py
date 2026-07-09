@@ -22,6 +22,7 @@ from core.llm_generator.output_parser.errors import OutputParserError
 from core.llm_generator.output_parser.structured_output import invoke_llm_with_structured_output
 from core.model_manager import ModelInstance
 from core.plugin.impl.exc import PluginDaemonClientSideError, PluginInvokeError
+from core.plugin.impl.first_token_timeout import first_token_timeout_ctx
 from core.plugin.impl.plugin import PluginInstaller
 from core.prompt.utils.prompt_message_util import PromptMessageUtil
 from core.repositories.human_input_repository import (
@@ -147,6 +148,23 @@ class DifyFileReferenceFactory(FileReferenceFactoryProtocol):
         )
 
 
+def _guarded_stream(
+    seconds: float,
+    inner: Generator[Any, None, None],
+) -> Generator[Any, None, None]:
+    """Iterate ``inner`` with the first-token-timeout ContextVar set.
+
+    Setting it inside the generator keeps it active for exactly the span of iteration,
+    which is when the plugin-daemon transport (`_stream_request`) reads it to arm the
+    first-token watchdog. Enforcement stays in the transport; this only carries the value.
+    """
+    token = first_token_timeout_ctx.set(seconds)
+    try:
+        yield from inner
+    finally:
+        first_token_timeout_ctx.reset(token)
+
+
 class DifyPreparedLLM(LLMProtocol):
     """Workflow-layer adapter that hides the full `ModelInstance` API from `graphon` nodes."""
 
@@ -202,6 +220,7 @@ class DifyPreparedLLM(LLMProtocol):
         tools: Sequence[PromptMessageTool] | None,
         stop: Sequence[str] | None,
         stream: Literal[False],
+        first_token_timeout: float | None = None,
     ) -> LLMResult: ...
 
     @overload
@@ -213,6 +232,7 @@ class DifyPreparedLLM(LLMProtocol):
         tools: Sequence[PromptMessageTool] | None,
         stop: Sequence[str] | None,
         stream: Literal[True],
+        first_token_timeout: float | None = None,
     ) -> Generator[LLMResultChunk, None, None]: ...
 
     @override
@@ -224,15 +244,34 @@ class DifyPreparedLLM(LLMProtocol):
         tools: Sequence[PromptMessageTool] | None,
         stop: Sequence[str] | None,
         stream: bool,
+        first_token_timeout: float | None = None,
     ) -> LLMResult | Generator[LLMResultChunk, None, None]:
-        return self._model_instance.invoke_llm(
-            prompt_messages=list(prompt_messages),
-            model_parameters=dict(model_parameters),
-            tools=list(tools or []),
-            stop=list(stop or []),
-            stream=stream,
-            request_metadata=self._request_metadata,
-        )
+        if first_token_timeout is None:
+            return self._model_instance.invoke_llm(
+                prompt_messages=list(prompt_messages),
+                model_parameters=dict(model_parameters),
+                tools=list(tools or []),
+                stop=list(stop or []),
+                stream=stream,
+                request_metadata=self._request_metadata,
+            )
+        # A non-stream call collapses the daemon stream eagerly inside invoke_llm, so the
+        # gate must be set around the call; a stream call is lazy, so wrap its generator.
+        token = first_token_timeout_ctx.set(first_token_timeout)
+        try:
+            result = self._model_instance.invoke_llm(
+                prompt_messages=list(prompt_messages),
+                model_parameters=dict(model_parameters),
+                tools=list(tools or []),
+                stop=list(stop or []),
+                stream=stream,
+                request_metadata=self._request_metadata,
+            )
+        finally:
+            first_token_timeout_ctx.reset(token)
+        if isinstance(result, Generator):
+            return _guarded_stream(first_token_timeout, result)
+        return result
 
     @overload
     def invoke_llm_with_structured_output(
@@ -243,6 +282,7 @@ class DifyPreparedLLM(LLMProtocol):
         model_parameters: Mapping[str, Any],
         stop: Sequence[str] | None,
         stream: Literal[False],
+        first_token_timeout: float | None = None,
     ) -> LLMResultWithStructuredOutput: ...
 
     @overload
@@ -254,6 +294,7 @@ class DifyPreparedLLM(LLMProtocol):
         model_parameters: Mapping[str, Any],
         stop: Sequence[str] | None,
         stream: Literal[True],
+        first_token_timeout: float | None = None,
     ) -> Generator[LLMResultChunkWithStructuredOutput, None, None]: ...
 
     @override
@@ -265,17 +306,37 @@ class DifyPreparedLLM(LLMProtocol):
         model_parameters: Mapping[str, Any],
         stop: Sequence[str] | None,
         stream: bool,
+        first_token_timeout: float | None = None,
     ) -> LLMResultWithStructuredOutput | Generator[LLMResultChunkWithStructuredOutput, None, None]:
-        return invoke_llm_with_structured_output(
-            provider=self.provider,
-            model_schema=self.get_model_schema(),
-            model_instance=self._model_instance,
-            prompt_messages=prompt_messages,
-            json_schema=json_schema,
-            model_parameters=model_parameters,
-            stop=list(stop or []),
-            stream=stream,
-        )
+        if first_token_timeout is None:
+            return invoke_llm_with_structured_output(
+                provider=self.provider,
+                model_schema=self.get_model_schema(),
+                model_instance=self._model_instance,
+                prompt_messages=prompt_messages,
+                json_schema=json_schema,
+                model_parameters=model_parameters,
+                stop=list(stop or []),
+                stream=stream,
+            )
+        # See invoke_llm: gate the eager non-stream call, wrap the lazy stream generator.
+        token = first_token_timeout_ctx.set(first_token_timeout)
+        try:
+            result = invoke_llm_with_structured_output(
+                provider=self.provider,
+                model_schema=self.get_model_schema(),
+                model_instance=self._model_instance,
+                prompt_messages=prompt_messages,
+                json_schema=json_schema,
+                model_parameters=model_parameters,
+                stop=list(stop or []),
+                stream=stream,
+            )
+        finally:
+            first_token_timeout_ctx.reset(token)
+        if isinstance(result, Generator):
+            return _guarded_stream(first_token_timeout, result)
+        return result
 
     @override
     def is_structured_output_parse_error(self, error: Exception) -> bool:

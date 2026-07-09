@@ -25,6 +25,7 @@ from core.plugin.impl.exc import (
     PluginPermissionDeniedError,
     PluginUniqueIdentifierError,
 )
+from core.plugin.impl.first_token_timeout import FirstTokenWatchdog, first_token_timeout_ctx
 from core.trigger.errors import (
     EventIgnoreError,
     TriggerInvokeError,
@@ -32,6 +33,7 @@ from core.trigger.errors import (
     TriggerProviderCredentialValidationError,
 )
 from graphon.model_runtime.errors.invoke import (
+    FirstTokenTimeoutError,
     InvokeAuthorizationError,
     InvokeBadRequestError,
     InvokeConnectionError,
@@ -194,18 +196,32 @@ class BasePluginClient:
         elif prepared_data is not None:
             stream_kwargs["content"] = prepared_data
 
+        first_token_timeout = first_token_timeout_ctx.get()
+        watchdog = FirstTokenWatchdog(first_token_timeout) if first_token_timeout is not None else None
+
         try:
             with _httpx_client.stream(**stream_kwargs) as response:
-                for raw_line in response.iter_lines():
-                    if not raw_line:
-                        continue
-                    line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
-                    line = line.strip()
-                    if line.startswith("data:"):
-                        line = line[5:].strip()
-                    if line:
-                        yield line
-        except httpx.RequestError:
+                if watchdog is not None:
+                    watchdog.arm(response)
+                try:
+                    for raw_line in response.iter_lines():
+                        if not raw_line:
+                            continue
+                        line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line
+                        line = line.strip()
+                        if line.startswith("data:"):
+                            line = line[5:].strip()
+                        if line:
+                            # First token arrived: stop limiting; later tokens are never gated.
+                            if watchdog is not None:
+                                watchdog.disarm()
+                            yield line
+                finally:
+                    if watchdog is not None:
+                        watchdog.disarm()
+        except httpx.RequestError as e:
+            if watchdog is not None and watchdog.fired:
+                raise FirstTokenTimeoutError(f"The first token was not received within {first_token_timeout}s.") from e
             logger.exception("Stream request to Plugin Daemon Service failed")
             raise PluginDaemonInnerError(code=-500, message="Request to Plugin Daemon Service failed")
 
