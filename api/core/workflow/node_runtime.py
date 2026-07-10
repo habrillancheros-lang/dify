@@ -157,6 +157,9 @@ def _guarded_stream(
     Setting it inside the generator keeps it active for exactly the span of iteration,
     which is when the plugin-daemon transport (`_stream_request`) reads it to arm the
     first-token watchdog. Enforcement stays in the transport; this only carries the value.
+
+    This assumes the transport runs in the same thread as this iteration: a background-thread
+    SSE prefetch would not see the ContextVar and the gate would fail open (no enforcement).
     """
     token = first_token_timeout_ctx.set(seconds)
     try:
@@ -167,6 +170,11 @@ def _guarded_stream(
 
 def _with_first_token_timeout[T](first_token_timeout: float | None, invoke: Callable[[], T]) -> T:
     """Run ``invoke`` with the first-token-timeout ContextVar applied.
+
+    ``first_token_timeout`` is in **seconds**; the web UI field is milliseconds and graphon
+    performs the millisecond->second conversion before this layer (see
+    ``core.plugin.impl.first_token_timeout``). This is the single chokepoint both
+    ``invoke_llm`` and ``invoke_llm_with_structured_output`` funnel through.
 
     A streaming result is lazy, so its generator is wrapped to keep the ContextVar set
     during iteration; a non-stream result is produced eagerly under the gate. A

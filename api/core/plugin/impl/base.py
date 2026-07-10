@@ -226,6 +226,9 @@ class BasePluginClient:
         try:
             with _httpx_client.stream(**stream_kwargs) as response:
                 for raw_line in response.iter_lines():
+                    # Blank keep-alive frames don't count as the first token, but each is still a
+                    # successful read that refreshes httpx's read window -- first-token gating relies
+                    # on the daemon sending no keep-alive before the first token.
                     if not raw_line:
                         continue
                     line = raw_line.decode("utf-8") if isinstance(raw_line, bytes) else raw_line

@@ -265,6 +265,101 @@ def test_dify_prepared_llm_leaves_ctx_unset_when_no_first_token_timeout() -> Non
     assert observed == [None]
 
 
+def test_dify_prepared_llm_sets_first_token_timeout_ctx_for_non_stream_eager_path() -> None:
+    observed: list[float | None] = []
+
+    def _fake_invoke(**_kwargs: object):
+        # A non-stream call resolves eagerly; the ContextVar must be set during this call.
+        observed.append(first_token_timeout_ctx.get())
+        return sentinel.result
+
+    model_instance = _ModelInstanceStub(model_schema=_build_model_schema())
+    model_instance.invoke_llm = _fake_invoke  # type: ignore[assignment]
+    prepared = DifyPreparedLLM(model_instance)
+
+    result = prepared.invoke_llm(
+        prompt_messages=[],
+        model_parameters={},
+        tools=None,
+        stop=None,
+        stream=False,
+        first_token_timeout=1.5,
+    )
+
+    # The non-generator result is returned unchanged, and the gate is reset once it returns.
+    assert result is sentinel.result
+    assert observed == [1.5]
+    assert first_token_timeout_ctx.get() is None
+
+
+def test_dify_prepared_llm_propagates_first_token_timeout_ctx_through_structured_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    observed: list[float | None] = []
+
+    def _fake_structured(**_kwargs: object):
+        def _gen():
+            observed.append(first_token_timeout_ctx.get())
+            yield "chunk-1"
+            observed.append(first_token_timeout_ctx.get())
+            yield "chunk-2"
+
+        return _gen()
+
+    monkeypatch.setattr(node_runtime, "invoke_llm_with_structured_output", _fake_structured)
+    model_instance = _ModelInstanceStub(model_schema=_build_model_schema())
+    prepared = DifyPreparedLLM(model_instance)
+
+    generator = prepared.invoke_llm_with_structured_output(
+        prompt_messages=[],
+        json_schema={"type": "object"},
+        model_parameters={},
+        stop=None,
+        stream=True,
+        first_token_timeout=1.5,
+    )
+    # Lazy: the ContextVar is set during iteration, not on this frame.
+    assert first_token_timeout_ctx.get() is None
+
+    result = list(generator)
+
+    assert result == ["chunk-1", "chunk-2"]
+    assert observed == [1.5, 1.5]
+    assert first_token_timeout_ctx.get() is None
+
+
+def test_dify_prepared_llm_resets_first_token_timeout_ctx_when_stream_raises() -> None:
+    observed: list[float | None] = []
+
+    def _fake_invoke(**_kwargs: object):
+        def _gen():
+            observed.append(first_token_timeout_ctx.get())
+            yield "chunk-1"
+            raise RuntimeError("boom")
+
+        return _gen()
+
+    model_instance = _ModelInstanceStub(model_schema=_build_model_schema())
+    model_instance.invoke_llm = _fake_invoke  # type: ignore[assignment]
+    prepared = DifyPreparedLLM(model_instance)
+
+    generator = prepared.invoke_llm(
+        prompt_messages=[],
+        model_parameters={},
+        tools=None,
+        stop=None,
+        stream=True,
+        first_token_timeout=1.5,
+    )
+
+    with pytest.raises(RuntimeError, match="boom"):
+        list(generator)
+
+    # The try/finally in _guarded_stream resets the ContextVar even when iteration errors out.
+    assert observed == [1.5]
+    assert first_token_timeout_ctx.get() is None
+
+
 def test_dify_prepared_llm_requires_model_schema() -> None:
     model_instance = _ModelInstanceStub(model_schema=None)
     model_instance.credentials = {}

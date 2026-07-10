@@ -9,6 +9,18 @@ applied as httpx's per-request ``read`` timeout. The daemon withholds the HTTP r
 headers until the model emits its first token and sends no heartbeat in the meantime, so
 the ``read`` timeout measures time-to-first-token directly; on expiry httpx raises
 ``httpx.ReadTimeout`` and the transport surfaces it as ``FirstTokenTimeoutError``.
+
+Units: this value is in **seconds** everywhere on the Python side (it feeds straight into
+``httpx.Timeout(read=...)``, which is seconds). The web UI exposes the field in milliseconds;
+the millisecond->second conversion is graphon's responsibility, done before it calls
+``DifyPreparedLLM.invoke_llm(first_token_timeout=...)``. Nothing in this repo divides by 1000,
+so a value arriving here is already seconds -- do not add a conversion, and do not treat the
+web-side millisecond bound as if it applied here.
+
+Threading: the ContextVar only reaches the transport when ``_stream_request`` runs in the same
+thread/context that ``_guarded_stream`` set it in. A future model-runtime layer that prefetches
+the SSE stream on a background thread would read the default (``None``), so the gate silently
+disables -- fail-open: no false timeouts, just no enforcement.
 """
 
 from contextvars import ContextVar
