@@ -50,8 +50,9 @@ const Operation: FC<OperationProps> = ({
         <div className="flex items-center gap-1">
           {fileConfig?.enabled && <FileUploaderInChatInput readonly={readonly} fileConfig={fileConfig} />}
           {
-            speechToTextConfig?.enabled && (
+            speechToTextConfig?.enabled && onShowVoiceInput && (
               <ActionButton
+                className="shrink-0 outline-hidden focus-visible:inset-ring-2 focus-visible:inset-ring-state-accent-solid"
                 size="l"
                 aria-label={t($ => $['voiceInput.start'], { ns: 'common' })}
                 disabled={readonly}
