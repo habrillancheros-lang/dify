@@ -18,6 +18,10 @@ export type LLMNodeType = CommonNodeType & {
   structured_output_enabled?: boolean
   structured_output?: StructuredOutput
   reasoning_format?: 'tagged' | 'separated'
+  invocation?: {
+    // First-token timeout in milliseconds; 0 disables it. Enforced in the backend transport.
+    first_token_timeout?: number
+  }
 }
 
 export enum Type {

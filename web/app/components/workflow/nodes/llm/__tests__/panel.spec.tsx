@@ -2,6 +2,7 @@ import type { LLMNodeType } from '../types'
 import type { ModelProvider } from '@/app/components/header/account-setting/model-provider-page/declarations'
 import type { PanelProps } from '@/types/workflow'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMockProviderContextValue } from '@/__mocks__/provider-context'
 import {
   ConfigurationMethodEnum,
@@ -116,6 +117,7 @@ const buildUseConfigResult = (overrides?: Partial<MockUseConfigReturn>) => ({
   handleModelChanged: vi.fn(),
   hasSetBlockStatus: false,
   handleCompletionParamsChange: vi.fn(),
+  handleFirstTokenTimeoutChange: vi.fn(),
   handleContextVarChange: vi.fn(),
   filterInputVar: vi.fn(),
   filterVar: vi.fn(),
@@ -196,6 +198,50 @@ describe('LLM Panel', () => {
 
       const modelField = screen.getByText('workflow.nodes.llm.model').parentElement
       expect(modelField?.querySelector('.bg-text-warning-secondary')).toBeInTheDocument()
+    })
+  })
+
+  describe('First token timeout', () => {
+    const timeoutLabel = 'workflow.nodes.llm.firstTokenTimeout'
+
+    const renderWithTimeout = (first_token_timeout?: number) => {
+      const inputs = { ...baseNodeData, invocation: { first_token_timeout } }
+      mockUseConfig.mockReturnValue(buildUseConfigResult({ inputs }))
+      renderPanel(inputs)
+      return screen.getByLabelText(timeoutLabel)
+    }
+
+    it('renders an empty field (not a literal "0") when the timeout is off', () => {
+      // Regression: a literal "0" could not be cleared without first typing another digit.
+      const input = renderWithTimeout(0)
+      expect(input).toHaveValue(null)
+      expect((input as HTMLInputElement).value).toBe('')
+    })
+
+    it('renders the configured timeout value', () => {
+      expect(renderWithTimeout(1500)).toHaveValue(1500)
+    })
+
+    it('reports 0 (off) when the field is cleared', async () => {
+      const handleFirstTokenTimeoutChange = vi.fn()
+      const inputs = { ...baseNodeData, invocation: { first_token_timeout: 1500 } }
+      mockUseConfig.mockReturnValue(buildUseConfigResult({ inputs, handleFirstTokenTimeoutChange }))
+      renderPanel(inputs)
+
+      await userEvent.clear(screen.getByLabelText(timeoutLabel))
+
+      expect(handleFirstTokenTimeoutChange).toHaveBeenCalledWith(0)
+    })
+
+    it('reports the parsed number when a value is typed', async () => {
+      const handleFirstTokenTimeoutChange = vi.fn()
+      const inputs = { ...baseNodeData, invocation: { first_token_timeout: 0 } }
+      mockUseConfig.mockReturnValue(buildUseConfigResult({ inputs, handleFirstTokenTimeoutChange }))
+      renderPanel(inputs)
+
+      await userEvent.type(screen.getByLabelText(timeoutLabel), '5')
+
+      expect(handleFirstTokenTimeoutChange).toHaveBeenLastCalledWith(5)
     })
   })
 })

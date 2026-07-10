@@ -99,6 +99,16 @@ const useConfig = (id: string, payload: LLMNodeType) => {
     setInputs(newInputs)
   }, [setInputs])
 
+  const handleFirstTokenTimeoutChange = useCallback((value: number) => {
+    const clamped = Number.isNaN(value) ? 0 : Math.min(Math.max(value, 0), 30000)
+    const newInputs = produce(inputRef.current, (draft) => {
+      if (!draft.invocation)
+        draft.invocation = {}
+      draft.invocation.first_token_timeout = clamped
+    })
+    setInputs(newInputs)
+  }, [inputRef, setInputs])
+
   // change to vision model to set vision enabled, else disabled
   useEffect(() => {
     if (!modelChanged)
@@ -141,6 +151,7 @@ const useConfig = (id: string, payload: LLMNodeType) => {
     isVisionModel,
     handleModelChanged,
     handleCompletionParamsChange,
+    handleFirstTokenTimeoutChange,
     isShowVars: promptConfig.isShowVars,
     handleVarListChange: promptConfig.handleVarListChange,
     handleVarNameChange: promptConfig.handleVarNameChange,

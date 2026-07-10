@@ -267,6 +267,42 @@ describe('llm/use-config', () => {
     expect(appendDefaultPromptConfig).not.toHaveBeenCalled()
   })
 
+  it('writes first_token_timeout into invocation and clamps it to [0, 30000]', () => {
+    const { result } = renderHook(() => useConfig('llm-node', inputRef.current))
+
+    const cases: [number, number][] = [
+      [1500, 1500], // in range
+      [99999, 30000], // above max
+      [-5, 0], // below min
+      [Number.NaN, 0], // non-numeric input (e.g. cleared field)
+    ]
+    for (const [input, expected] of cases) {
+      setInputs.mockClear()
+      act(() => {
+        result.current.handleFirstTokenTimeoutChange(input)
+      })
+      expect(setInputs).toHaveBeenCalledWith(expect.objectContaining({
+        invocation: expect.objectContaining({ first_token_timeout: expected }),
+      }))
+    }
+  })
+
+  it('preserves other invocation fields when updating first_token_timeout', () => {
+    inputRef.current = {
+      ...inputRef.current,
+      invocation: { first_token_timeout: 5, keepMe: 'x' },
+    } as unknown as LLMNodeType
+    const { result } = renderHook(() => useConfig('llm-node', inputRef.current))
+
+    setInputs.mockClear()
+    act(() => {
+      result.current.handleFirstTokenTimeoutChange(2000)
+    })
+    expect(setInputs).toHaveBeenCalledWith(expect.objectContaining({
+      invocation: { first_token_timeout: 2000, keepMe: 'x' },
+    }))
+  })
+
   it('hydrates the model from the current provider, appends mode-specific defaults, and triggers the vision follow-up effect', async () => {
     inputRef.current = createPayload({
       model: {
