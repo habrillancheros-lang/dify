@@ -249,10 +249,11 @@ const Panel: FC<NodePanelProps<LLMNodeType>> = ({
             <Input
               type="number"
               className="grow"
-              value={inputs.invocation?.first_token_timeout ?? 0}
-              onValueChange={value => handleFirstTokenTimeoutChange(Number.parseInt(value, 10))}
+              value={inputs.invocation?.first_token_timeout || ''}
+              onValueChange={value => handleFirstTokenTimeoutChange(value === '' ? 0 : Number.parseInt(value, 10))}
               min={0}
               max={30000}
+              placeholder="0"
               disabled={readOnly}
               aria-label={t(`${i18nPrefix}.firstTokenTimeout`, { ns: 'workflow' })}
             />
