@@ -18,6 +18,7 @@ and are covered in `auth/test_prepare.py` and `auth/test_verify.py`.
 from __future__ import annotations
 
 import builtins
+import inspect
 import json
 import sys
 import uuid
@@ -33,7 +34,7 @@ from werkzeug.exceptions import BadRequest, NotFound, UnprocessableEntity
 
 from controllers.openapi import bp as openapi_bp
 from controllers.openapi._errors import MemberLicenseExceeded, MemberLimitExceeded
-from controllers.openapi._models import MemberInvitePayload, MemberRoleUpdatePayload
+from controllers.openapi._models import MemberInvitePayload, MemberListQuery, MemberRoleUpdatePayload
 from controllers.openapi.auth.data import AuthData
 from controllers.openapi.workspaces import (
     WorkspaceMemberApi,
@@ -182,12 +183,14 @@ def _db_mock() -> MagicMock:
 def test_switch_route_registered(openapi_app: Flask):
     rule = _rule(openapi_app, "/openapi/v1/workspaces/<string:workspace_id>:switch")
     assert openapi_app.view_functions[rule.endpoint].view_class is WorkspaceSwitchApi
+    assert rule.methods is not None
     assert "POST" in rule.methods
 
 
 def test_members_route_registered(openapi_app: Flask):
     rule = _rule(openapi_app, "/openapi/v1/workspaces/<string:workspace_id>/members")
     assert openapi_app.view_functions[rule.endpoint].view_class is WorkspaceMembersApi
+    assert rule.methods is not None
     assert "GET" in rule.methods
     assert "POST" in rule.methods
 
@@ -195,8 +198,9 @@ def test_members_route_registered(openapi_app: Flask):
 def test_member_by_id_route_registered(openapi_app: Flask):
     rule = _rule(openapi_app, "/openapi/v1/workspaces/<string:workspace_id>/members/<string:member_id>")
     assert openapi_app.view_functions[rule.endpoint].view_class is WorkspaceMemberApi
+    assert rule.methods is not None
     assert "DELETE" in rule.methods
-    assert "PATCH" in rule.methods
+    assert "PUT" in rule.methods
 
 
 # ---------------------------------------------------------------------------
@@ -254,13 +258,13 @@ def test_update_role_rejects_invalid_body_with_422(app: Flask, bypass_pipeline):
 
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members/{member_id}",
-        method="PATCH",
+        method="PUT",
         data=json.dumps({"role": "owner"}),  # closed enum rejects owner
         content_type="application/json",
     ):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(UnprocessableEntity):
-            api.patch.__wrapped__(api, workspace_id=ws_id, member_id=member_id, auth_data=_auth_data(acct_id))
+            api.put.__wrapped__(api, workspace_id=ws_id, member_id=member_id, auth_data=_auth_data(acct_id))
 
 
 # ---------------------------------------------------------------------------
@@ -289,16 +293,14 @@ def test_switch_returns_workspace_detail_with_current_true(
         "TenantService",
         _tenant_service(switch_tenant=switch_mock),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
-    with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}:switch", method="POST"):
+    with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}/switch", method="POST"):
         _seed(_auth_ctx(account_id=acct_id))
-        body, status = api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+        response = inspect.unwrap(api.post)(api, mock_db.session, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+        body = response.model_dump(mode="json")
 
-    assert status == 200
     assert body["id"] == ws_id
     assert body["current"] is True
-    assert switch_mock.called
+    switch_mock.assert_called_once_with(mock_db.session.get.return_value, ws_id, session=mock_db.session, commit=False)
 
 
 def test_switch_404s_when_service_raises_account_not_link_tenant(
@@ -318,12 +320,10 @@ def test_switch_404s_when_service_raises_account_not_link_tenant(
         "TenantService",
         _tenant_service(switch_tenant=Mock(side_effect=AccountNotLinkTenantError("…"))),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
-    with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}:switch", method="POST"):
+    with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}/switch", method="POST"):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(NotFound):
-            api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+            inspect.unwrap(api.post)(api, mock_db.session, workspace_id=ws_id, auth_data=_auth_data(acct_id))
 
 
 # ---------------------------------------------------------------------------
@@ -353,13 +353,17 @@ def test_members_list_returns_normalized_rows(app: Flask, bypass_pipeline, monke
         "TenantService",
         _tenant_service(get_tenant_members=Mock(return_value=[member])),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}/members"):
         _seed(_auth_ctx(account_id=acct_id))
-        body, status = api.get.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+        response = inspect.unwrap(api.get)(
+            api,
+            mock_db.session,
+            workspace_id=ws_id,
+            auth_data=_auth_data(acct_id),
+            query=MemberListQuery(),
+        )
+        body = response.model_dump(mode="json")
 
-    assert status == 200
     assert body["page"] == 1
     assert body["limit"] == 20
     assert body["total"] == 1
@@ -395,13 +399,17 @@ def test_members_list_paginates_with_query_params(app: Flask, bypass_pipeline, m
         "TenantService",
         _tenant_service(get_tenant_members=Mock(return_value=members)),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}/members?page=2&limit=2"):
         _seed(_auth_ctx(account_id=acct_id))
-        body, status = api.get.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+        response = inspect.unwrap(api.get)(
+            api,
+            mock_db.session,
+            workspace_id=ws_id,
+            auth_data=_auth_data(acct_id),
+            query=MemberListQuery(page=2, limit=2),
+        )
+        body = response.model_dump(mode="json")
 
-    assert status == 200
     assert body["page"] == 2
     assert body["limit"] == 2
     assert body["total"] == 5
@@ -417,8 +425,6 @@ def test_members_list_rejects_unknown_query_param(app: Flask, bypass_pipeline, m
 
     mock_db = _db_mock()
     mock_db.session.get.return_value = _tenant(ws_id)
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}/members?pg=2"):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(UnprocessableEntity):
@@ -453,8 +459,6 @@ def test_invite_happy_path_returns_invite_url_and_member_id(
         "AccountService",
         _account_service(get_account_by_email_with_case_fallback=Mock(return_value=invited)),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members",
         method="POST",
@@ -462,9 +466,15 @@ def test_invite_happy_path_returns_invite_url_and_member_id(
         content_type="application/json",
     ):
         _seed(_auth_ctx(account_id=acct_id))
-        body, status = api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+        response = inspect.unwrap(api.post)(
+            api,
+            mock_db.session,
+            workspace_id=ws_id,
+            auth_data=_auth_data(acct_id),
+            body=MemberInvitePayload(email="NEW@example.com", role="normal"),
+        )
+        body = response.model_dump(mode="json")
 
-    assert status == 201
     assert body["result"] == "success"
     assert body["email"] == "new@example.com"
     assert body["role"] == "normal"
@@ -529,7 +539,6 @@ def test_invite_blocked_by_saas_members_cap(app: Flask, bypass_pipeline, monkeyp
         "RegisterService",
         SimpleNamespace(invite_new_member=invite_mock),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
     monkeypatch.setattr(
         sys.modules["controllers.openapi.workspaces"],
         "FeatureService",
@@ -543,7 +552,13 @@ def test_invite_blocked_by_saas_members_cap(app: Flask, bypass_pipeline, monkeyp
     with _invite_request(app, ws_id, acct_id):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(MemberLimitExceeded):
-            api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+            inspect.unwrap(api.post)(
+                api,
+                mock_db.session,
+                workspace_id=ws_id,
+                auth_data=_auth_data(acct_id),
+                body=MemberInvitePayload(email="new@example.com", role="normal"),
+            )
 
     invite_mock.assert_not_called()
 
@@ -567,7 +582,6 @@ def test_invite_blocked_by_ee_workspace_members_license(app: Flask, bypass_pipel
         "RegisterService",
         SimpleNamespace(invite_new_member=invite_mock),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
     monkeypatch.setattr(
         sys.modules["controllers.openapi.workspaces"],
         "FeatureService",
@@ -585,7 +599,13 @@ def test_invite_blocked_by_ee_workspace_members_license(app: Flask, bypass_pipel
     with _invite_request(app, ws_id, acct_id):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(MemberLicenseExceeded):
-            api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+            inspect.unwrap(api.post)(
+                api,
+                mock_db.session,
+                workspace_id=ws_id,
+                auth_data=_auth_data(acct_id),
+                body=MemberInvitePayload(email="new@example.com", role="normal"),
+            )
 
     invite_mock.assert_not_called()
 
@@ -611,7 +631,6 @@ def test_invite_ce_passes_when_both_caps_disabled(app: Flask, bypass_pipeline, m
         "AccountService",
         _account_service(get_account_by_email_with_case_fallback=Mock(return_value=invited)),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
     monkeypatch.setattr(
         sys.modules["controllers.openapi.workspaces"],
         "FeatureService",
@@ -620,9 +639,15 @@ def test_invite_ce_passes_when_both_caps_disabled(app: Flask, bypass_pipeline, m
 
     with _invite_request(app, ws_id, acct_id):
         _seed(_auth_ctx(account_id=acct_id))
-        body, status = api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+        response = inspect.unwrap(api.post)(
+            api,
+            mock_db.session,
+            workspace_id=ws_id,
+            auth_data=_auth_data(acct_id),
+            body=MemberInvitePayload(email="new@example.com", role="normal"),
+        )
+        body = response.model_dump(mode="json")
 
-    assert status == 201
     assert body["email"] == "new@example.com"
 
 
@@ -639,8 +664,6 @@ def test_invite_400_when_already_in_tenant(app: Flask, bypass_pipeline, monkeypa
         "RegisterService",
         SimpleNamespace(invite_new_member=Mock(side_effect=AccountAlreadyInTenantError("already in tenant"))),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members",
         method="POST",
@@ -649,7 +672,13 @@ def test_invite_400_when_already_in_tenant(app: Flask, bypass_pipeline, monkeypa
     ):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(BadRequest):
-            api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+            inspect.unwrap(api.post)(
+                api,
+                mock_db.session,
+                workspace_id=ws_id,
+                auth_data=_auth_data(acct_id),
+                body=MemberInvitePayload(email="u@example.com", role="normal"),
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -675,18 +704,20 @@ def test_delete_member_happy_path(app: Flask, bypass_pipeline, monkeypatch: pyte
         "TenantService",
         _tenant_service(remove_member_from_tenant=remove_mock),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members/{member_id}",
         method="DELETE",
     ):
         _seed(_auth_ctx(account_id=acct_id))
-        body, status = api.delete.__wrapped__(
-            api, workspace_id=ws_id, member_id=member_id, auth_data=_auth_data(acct_id)
+        response = inspect.unwrap(api.delete)(
+            api,
+            mock_db.session,
+            workspace_id=ws_id,
+            member_id=member_id,
+            auth_data=_auth_data(acct_id),
         )
+        body = response.model_dump(mode="json")
 
-    assert status == 200
     assert body == {"result": "success"}
     assert remove_mock.called
 
@@ -716,16 +747,15 @@ def test_delete_member_exception_mapping(app: Flask, bypass_pipeline, monkeypatc
         "TenantService",
         _tenant_service(remove_member_from_tenant=Mock(side_effect=exc)),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members/{member_id}",
         method="DELETE",
     ):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(expected):
-            api.delete.__wrapped__(
+            inspect.unwrap(api.delete)(
                 api,
+                mock_db.session,
                 workspace_id=ws_id,
                 member_id=member_id,
                 auth_data=_auth_data(acct_id),
@@ -743,16 +773,15 @@ def test_delete_member_404_when_member_missing(app: Flask, bypass_pipeline, monk
         _tenant(ws_id),
         None,  # member not found
     ]
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members/{member_id}",
         method="DELETE",
     ):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(NotFound):
-            api.delete.__wrapped__(
+            inspect.unwrap(api.delete)(
                 api,
+                mock_db.session,
                 workspace_id=ws_id,
                 member_id=member_id,
                 auth_data=_auth_data(acct_id),
@@ -782,20 +811,23 @@ def test_update_role_happy_path(app: Flask, bypass_pipeline, monkeypatch: pytest
         "TenantService",
         _tenant_service(update_member_role=update_mock),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members/{member_id}",
-        method="PATCH",
+        method="PUT",
         data=json.dumps({"role": "admin"}),
         content_type="application/json",
     ):
         _seed(_auth_ctx(account_id=acct_id))
-        body, status = api.patch.__wrapped__(
-            api, workspace_id=ws_id, member_id=member_id, auth_data=_auth_data(acct_id)
+        response = inspect.unwrap(api.put)(
+            api,
+            mock_db.session,
+            workspace_id=ws_id,
+            member_id=member_id,
+            auth_data=_auth_data(acct_id),
+            body=MemberRoleUpdatePayload(role="admin"),
         )
+        body = response.model_dump(mode="json")
 
-    assert status == 200
     assert body == {"result": "success"}
     args = update_mock.call_args.args
     assert args[2] == "admin"
@@ -827,21 +859,21 @@ def test_update_role_exception_mapping(app: Flask, bypass_pipeline, monkeypatch,
         "TenantService",
         _tenant_service(update_member_role=Mock(side_effect=exc)),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members/{member_id}",
-        method="PATCH",
+        method="PUT",
         data=json.dumps({"role": "admin"}),
         content_type="application/json",
     ):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(expected):
-            api.patch.__wrapped__(
+            inspect.unwrap(api.put)(
                 api,
+                mock_db.session,
                 workspace_id=ws_id,
                 member_id=member_id,
                 auth_data=_auth_data(acct_id),
+                body=MemberRoleUpdatePayload(role="admin"),
             )
 
 
@@ -865,12 +897,16 @@ def test_load_tenant_rejects_archived_workspace(app: Flask, bypass_pipeline, mon
         "TenantService",
         _tenant_service(),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(f"/openapi/v1/workspaces/{ws_id}/members"):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(NotFound):
-            api.get.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+            inspect.unwrap(api.get)(
+                api,
+                mock_db.session,
+                workspace_id=ws_id,
+                auth_data=_auth_data(acct_id),
+                query=MemberListQuery(),
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -894,8 +930,6 @@ def test_invite_400_when_register_error(app: Flask, bypass_pipeline, monkeypatch
             invite_new_member=Mock(side_effect=AccountRegisterError("Workspace is not allowed to create.")),
         ),
     )
-    monkeypatch.setattr(sys.modules["controllers.openapi.workspaces"], "db", mock_db)
-
     with app.test_request_context(
         f"/openapi/v1/workspaces/{ws_id}/members",
         method="POST",
@@ -904,4 +938,10 @@ def test_invite_400_when_register_error(app: Flask, bypass_pipeline, monkeypatch
     ):
         _seed(_auth_ctx(account_id=acct_id))
         with pytest.raises(BadRequest):
-            api.post.__wrapped__(api, workspace_id=ws_id, auth_data=_auth_data(acct_id))
+            inspect.unwrap(api.post)(
+                api,
+                mock_db.session,
+                workspace_id=ws_id,
+                auth_data=_auth_data(acct_id),
+                body=MemberInvitePayload(email="frozen@example.com", role="normal"),
+            )

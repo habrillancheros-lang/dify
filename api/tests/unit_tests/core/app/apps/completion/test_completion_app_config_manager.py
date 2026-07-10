@@ -109,7 +109,7 @@ class TestCompletionAppConfigManager:
             return_value=(config, ["moderation"]),
         )
 
-        filtered = CompletionAppConfigManager.config_validate("tenant", config)
+        filtered = CompletionAppConfigManager.config_validate("tenant", config, MagicMock())
 
         assert "extra" not in filtered
         assert set(filtered.keys()) == {

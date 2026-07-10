@@ -7,9 +7,9 @@ resolution, query handling, and error mapping, not auth.
 
 from __future__ import annotations
 
-import inspect
+from inspect import unwrap
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from flask import Flask
 
@@ -32,7 +32,7 @@ app = Flask(__name__)
 
 
 def _raw(method):
-    return inspect.unwrap(method)
+    return unwrap(method)
 
 
 _APP = SimpleNamespace(id="app-1", tenant_id="tenant-1", bound_agent_id="agent-1")
@@ -53,8 +53,7 @@ def test_list_filters_value_pointers_out_of_console_payload():
                     "created_at": 1718000000,
                 }
             ]
-            body = raw(AgentDriveListApi(), _APP)
-
+            body = raw(AgentDriveListApi(), MagicMock(), _APP)
     assert body["items"][0]["key"] == "pdf-toolkit/SKILL.md"
     assert "file_id" not in body["items"][0]
     assert drive.return_value.manifest.call_args.kwargs["prefix"] == "pdf-toolkit/"
@@ -79,7 +78,6 @@ def test_list_by_agent_filters_value_pointers_out_of_console_payload():
                 }
             ]
             body = raw(AgentDriveListByAgentApi(), "tenant-1", "agent-1")
-
     assert body["items"][0]["key"] == "pdf-toolkit/SKILL.md"
     assert "file_id" not in body["items"][0]
     resolve_app.assert_called_once_with(tenant_id="tenant-1", agent_id="agent-1")
@@ -89,14 +87,10 @@ def test_list_by_agent_filters_value_pointers_out_of_console_payload():
 def test_list_resolves_workflow_node_binding_agent():
     raw = _raw(AgentDriveListApi.get)
     with app.test_request_context("/?node_id=agent-node-1"):
-        with (
-            patch(f"{_MOD}.AgentComposerService") as composer,
-            patch(f"{_MOD}.AgentDriveService") as drive,
-        ):
+        with patch(f"{_MOD}.AgentComposerService") as composer, patch(f"{_MOD}.AgentDriveService") as drive:
             composer.resolve_workflow_node_agent_id.return_value = "wf-agent-9"
             drive.return_value.manifest.return_value = []
-            raw(AgentDriveListApi(), _APP)
-
+            raw(AgentDriveListApi(), MagicMock(), _APP)
     assert drive.return_value.manifest.call_args.kwargs["agent_id"] == "wf-agent-9"
     assert composer.resolve_workflow_node_agent_id.call_args.kwargs["node_id"] == "agent-node-1"
 
@@ -122,7 +116,6 @@ def test_skill_list_by_agent_calls_service():
                 }
             ]
             body = raw(AgentDriveSkillListByAgentApi(), "tenant-1", "agent-1")
-
     assert body["items"][0]["path"] == "pdf-toolkit"
     resolve_app.assert_called_once_with(tenant_id="tenant-1", agent_id="agent-1")
     assert drive.return_value.list_skills.call_args.kwargs["agent_id"] == "agent-1"
@@ -131,14 +124,10 @@ def test_skill_list_by_agent_calls_service():
 def test_skill_list_resolves_workflow_node_binding_agent():
     raw = _raw(AgentDriveSkillListApi.get)
     with app.test_request_context("/?node_id=agent-node-1"):
-        with (
-            patch(f"{_MOD}.AgentComposerService") as composer,
-            patch(f"{_MOD}.AgentDriveService") as drive,
-        ):
+        with patch(f"{_MOD}.AgentComposerService") as composer, patch(f"{_MOD}.AgentDriveService") as drive:
             composer.resolve_workflow_node_agent_id.return_value = "wf-agent-9"
             drive.return_value.list_skills.return_value = []
-            body = raw(AgentDriveSkillListApi(), _APP)
-
+            body = raw(AgentDriveSkillListApi(), MagicMock(), _APP)
     assert body == {"items": []}
     assert drive.return_value.list_skills.call_args.kwargs["agent_id"] == "wf-agent-9"
 
@@ -182,7 +171,6 @@ def test_skill_inspect_by_agent_returns_strict_json_response():
         ):
             drive.return_value.inspect_skill.return_value = payload
             response = raw(AgentDriveSkillInspectByAgentApi(), "tenant-1", "agent-1", "pdf-toolkit")
-
     assert response.status_code == 200
     assert response.get_json()["skill_md"]["text"] == "# PDF Toolkit\nUse it.\n"
     assert b"# PDF Toolkit\\nUse it.\\n" in response.get_data()
@@ -207,14 +195,10 @@ def test_skill_inspect_resolves_workflow_node_binding_agent():
         "warnings": [],
     }
     with app.test_request_context("/?node_id=agent-node-1"):
-        with (
-            patch(f"{_MOD}.AgentComposerService") as composer,
-            patch(f"{_MOD}.AgentDriveService") as drive,
-        ):
+        with patch(f"{_MOD}.AgentComposerService") as composer, patch(f"{_MOD}.AgentDriveService") as drive:
             composer.resolve_workflow_node_agent_id.return_value = "wf-agent-9"
             drive.return_value.inspect_skill.return_value = payload
-            response = raw(AgentDriveSkillInspectApi(), _APP, "pdf-toolkit")
-
+            response = raw(AgentDriveSkillInspectApi(), MagicMock(), _APP, "pdf-toolkit")
     assert response.get_json()["path"] == "pdf-toolkit"
     assert drive.return_value.inspect_skill.call_args.kwargs["agent_id"] == "wf-agent-9"
 
@@ -223,7 +207,7 @@ def test_list_400_when_no_agent_bound():
     raw = _raw(AgentDriveListApi.get)
     app_without_agent = SimpleNamespace(id="app-1", tenant_id="tenant-1", bound_agent_id=None)
     with app.test_request_context("/"):
-        body, status = raw(AgentDriveListApi(), app_without_agent)
+        body, status = raw(AgentDriveListApi(), MagicMock(), app_without_agent)
     assert status == 400
     assert body["code"] == "agent_not_bound"
 
@@ -239,15 +223,14 @@ def test_preview_passes_through_and_maps_errors():
                 "binary": False,
                 "text": "# hi",
             }
-            body = raw(AgentDrivePreviewApi(), _APP)
+            body = raw(AgentDrivePreviewApi(), MagicMock(), _APP)
     assert body["text"] == "# hi"
-
     with app.test_request_context("/?key=ghost/SKILL.md"):
         with patch(f"{_MOD}.AgentDriveService") as drive:
             drive.return_value.preview.side_effect = AgentDriveError(
                 "drive_key_not_found", "no drive entry", status_code=404
             )
-            body, status = raw(AgentDrivePreviewApi(), _APP)
+            body, status = raw(AgentDrivePreviewApi(), MagicMock(), _APP)
     assert status == 404
     assert body["code"] == "drive_key_not_found"
 
@@ -269,7 +252,6 @@ def test_preview_by_agent_passes_through_and_maps_errors():
             body = raw(AgentDrivePreviewByAgentApi(), "tenant-1", "agent-1")
     assert body["text"] == "# hi"
     resolve_app.assert_called_once_with(tenant_id="tenant-1", agent_id="agent-1")
-
     with app.test_request_context("/?key=ghost/SKILL.md"):
         with (
             patch(f"{_MOD}.resolve_agent_runtime_app_model", return_value=_APP),
@@ -288,7 +270,7 @@ def test_download_returns_signed_url_json():
     with app.test_request_context("/?key=pdf-toolkit/.DIFY-SKILL-FULL.zip"):
         with patch(f"{_MOD}.AgentDriveService") as drive:
             drive.return_value.download_url.return_value = "https://signed.example/zip"
-            body = raw(AgentDriveDownloadApi(), _APP)
+            body = raw(AgentDriveDownloadApi(), MagicMock(), _APP)
     assert body == {"url": "https://signed.example/zip"}
 
 

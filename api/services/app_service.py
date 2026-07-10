@@ -153,7 +153,13 @@ class AppService:
         }[sort_by]
 
     @staticmethod
-    def get_starred_app_ids(*, tenant_id: str, account_id: str, app_ids: Sequence[str], session: Session) -> set[str]:
+    def get_starred_app_ids(
+        session: Session,
+        *,
+        tenant_id: str,
+        account_id: str,
+        app_ids: Sequence[str],
+    ) -> set[str]:
         """Return app IDs starred by this account within the tenant."""
         if not app_ids:
             return set()
@@ -168,24 +174,38 @@ class AppService:
         return set(starred_app_ids)
 
     @staticmethod
-    def get_app_by_id(app_id: str, *, session: Session) -> App | None:
+    def get_app_by_id(
+        app_id: str,
+        session: Session,
+    ) -> App | None:
         return session.get(App, app_id)
 
     @staticmethod
-    def get_visible_app_by_id(app_id: str, *, session: Session) -> App | None:
+    def get_visible_app_by_id(
+        app_id: str,
+        session: Session,
+    ) -> App | None:
         app = session.get(App, app_id)
         if not app or app.status != "normal" or not is_openapi_visible(app):
             return None
         return app
 
     @staticmethod
-    def find_visible_apps_by_ids(app_ids: Sequence[str], *, session: Session) -> list[App]:
+    def find_visible_apps_by_ids(
+        app_ids: Sequence[str],
+        session: Session,
+    ) -> list[App]:
         if not app_ids:
             return []
         return list(session.execute(apply_openapi_gate(select(App).where(App.id.in_(list(app_ids))))).scalars().all())
 
     @staticmethod
-    def find_visible_apps_by_name(*, name: str, tenant_id: str, session: Session) -> list[App]:
+    def find_visible_apps_by_name(
+        session: Session,
+        *,
+        name: str,
+        tenant_id: str,
+    ) -> list[App]:
         return list(
             session.execute(
                 apply_openapi_gate(
@@ -199,7 +219,11 @@ class AppService:
         )
 
     def get_paginate_apps(
-        self, user_id: str, tenant_id: str, params: AppListParams, session: Session
+        self,
+        user_id: str,
+        tenant_id: str,
+        params: AppListParams,
+        session: Session,
     ) -> PaginatedResult | None:
         """
         Get app list with pagination, filters, and explicit sort order.
@@ -223,7 +247,10 @@ class AppService:
 
         app_ids = [str(app.id) for app in app_models.items]
         starred_app_ids = self.get_starred_app_ids(
-            tenant_id=tenant_id, account_id=user_id, app_ids=app_ids, session=session
+            session=session,
+            tenant_id=tenant_id,
+            account_id=user_id,
+            app_ids=app_ids,
         )
         for app in app_models.items:
             app.is_starred = str(app.id) in starred_app_ids
@@ -231,7 +258,11 @@ class AppService:
         return app_models
 
     def get_paginate_starred_apps(
-        self, user_id: str, tenant_id: str, params: StarredAppListParams, session: Session
+        self,
+        user_id: str,
+        tenant_id: str,
+        params: StarredAppListParams,
+        session: Session,
     ) -> PaginatedResult | None:
         """
         Get apps starred by the current account with pagination, filters, and explicit sort order.

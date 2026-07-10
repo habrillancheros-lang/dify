@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from typing import Any, Protocol, TypedDict
 
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 
 class IndexingResultDict(TypedDict):
@@ -44,6 +45,8 @@ class IndexProcessorProtocol(Protocol):
         chunks: Mapping[str, Any],
         batch: Any,
         summary_index_setting: dict[str, Any] | None = None,
+        *,
+        session: Session,
     ) -> IndexingResultDict: ...
 
     def get_preview_output(

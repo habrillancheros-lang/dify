@@ -30,7 +30,6 @@ def test_post_updates_app_model_config_for_chat(app: Flask, monkeypatch: pytest.
         lambda **_kwargs: {"pre_prompt": "hi"},
     )
     session = MagicMock()
-    monkeypatch.setattr(model_config_module.db, "session", session)
 
     def _from_model_config_dict(self, model_config):
         self.pre_prompt = model_config["pre_prompt"]
@@ -42,11 +41,10 @@ def test_post_updates_app_model_config_for_chat(app: Flask, monkeypatch: pytest.
     monkeypatch.setattr(model_config_module.app_model_config_was_updated, "send", send_mock)
 
     with app.test_request_context("/console/api/apps/app-1/model-config", method="POST", json={"pre_prompt": "hi"}):
-        response = method(api, "t1", "u1", app_model=app_model)
+        response = method(api, session, "t1", "u1", app_model=app_model)
 
     session.add.assert_called_once()
     session.flush.assert_called_once()
-    session.commit.assert_called_once()
     send_mock.assert_called_once()
     assert app_model.app_model_config_id == "config-1"
     assert response["result"] == "success"
@@ -84,7 +82,6 @@ def test_post_encrypts_agent_tool_parameters(app: Flask, monkeypatch: pytest.Mon
 
     session = MagicMock()
     session.get.return_value = original_config
-    monkeypatch.setattr(model_config_module.db, "session", session)
 
     monkeypatch.setattr(
         model_config_module.AppModelConfigService,
@@ -129,7 +126,7 @@ def test_post_encrypts_agent_tool_parameters(app: Flask, monkeypatch: pytest.Mon
     monkeypatch.setattr(model_config_module.app_model_config_was_updated, "send", send_mock)
 
     with app.test_request_context("/console/api/apps/app-1/model-config", method="POST", json={"pre_prompt": "hi"}):
-        response = method(api, "t1", "u1", app_model=app_model)
+        response = method(api, session, "t1", "u1", app_model=app_model)
 
     stored_config = session.add.call_args[0][0]
     stored_agent_mode = json.loads(stored_config.agent_mode)

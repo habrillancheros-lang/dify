@@ -78,7 +78,7 @@ def create_segment_to_index_task(segment_id: str, keywords: list[str] | None = N
 
             index_type = dataset.doc_form
             index_processor = IndexProcessorFactory(index_type).init_index_processor()
-            index_processor.load(dataset, [document])
+            index_processor.load(dataset, [document], session=session)
 
             # update segment to completed
             session.execute(

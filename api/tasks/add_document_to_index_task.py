@@ -103,7 +103,7 @@ def add_document_to_index_task(dataset_document_id: str):
 
             index_type = dataset.doc_form
             index_processor = IndexProcessorFactory(index_type).init_index_processor()
-            index_processor.load(dataset, documents, multimodal_documents=multimodal_documents)
+            index_processor.load(dataset, documents, multimodal_documents=multimodal_documents, session=session)
 
             # delete auto disable log
             session.execute(

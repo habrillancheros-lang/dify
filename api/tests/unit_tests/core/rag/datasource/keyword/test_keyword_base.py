@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from typing import override
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -9,20 +10,20 @@ from core.rag.models.document import Document
 
 class _KeywordThatRaises(BaseKeyword):
     @override
-    def create(self, texts: list[Document], **kwargs):
-        return super().create(texts, **kwargs)
+    def create(self, session, texts: list[Document], **kwargs):
+        return super().create(texts, session, **kwargs)
 
     @override
-    def add_texts(self, texts: list[Document], **kwargs):
-        return super().add_texts(texts, **kwargs)
+    def add_texts(self, session, texts: list[Document], **kwargs):
+        return super().add_texts(texts, session, **kwargs)
 
     @override
     def text_exists(self, id: str) -> bool:
         return super().text_exists(id)
 
     @override
-    def delete_by_ids(self, ids: list[str]):
-        return super().delete_by_ids(ids)
+    def delete_by_ids(self, session, ids: list[str], **kwargs):
+        return super().delete_by_ids(ids, session, **kwargs)
 
     @override
     def delete(self):
@@ -39,11 +40,11 @@ class _KeywordForHelpers(BaseKeyword):
         self._existing_ids = existing_ids or set()
 
     @override
-    def create(self, texts: list[Document], **kwargs):
+    def create(self, session, texts: list[Document], **kwargs):
         return self
 
     @override
-    def add_texts(self, texts: list[Document], **kwargs):
+    def add_texts(self, session, texts: list[Document], **kwargs):
         return None
 
     @override
@@ -51,7 +52,7 @@ class _KeywordForHelpers(BaseKeyword):
         return id in self._existing_ids
 
     @override
-    def delete_by_ids(self, ids: list[str]):
+    def delete_by_ids(self, session, ids: list[str], **kwargs):
         return None
 
     @override
@@ -65,18 +66,19 @@ class _KeywordForHelpers(BaseKeyword):
 
 def test_abstract_methods_raise_not_implemented():
     keyword = _KeywordThatRaises(SimpleNamespace(id="dataset-1"))
+    session = MagicMock()
 
     with pytest.raises(NotImplementedError):
-        keyword.create([])
+        keyword.create([], session)
 
     with pytest.raises(NotImplementedError):
-        keyword.add_texts([])
+        keyword.add_texts([], session)
 
     with pytest.raises(NotImplementedError):
         keyword.text_exists("doc-1")
 
     with pytest.raises(NotImplementedError):
-        keyword.delete_by_ids(["doc-1"])
+        keyword.delete_by_ids(["doc-1"], session)
 
     with pytest.raises(NotImplementedError):
         keyword.delete()

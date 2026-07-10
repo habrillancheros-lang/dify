@@ -1117,7 +1117,7 @@ export type DeleteWorkspacesByWorkspaceIdMembersByMemberIdResponses = {
 export type DeleteWorkspacesByWorkspaceIdMembersByMemberIdResponse
   = DeleteWorkspacesByWorkspaceIdMembersByMemberIdResponses[keyof DeleteWorkspacesByWorkspaceIdMembersByMemberIdResponses]
 
-export type PatchWorkspacesByWorkspaceIdMembersByMemberIdData = {
+export type PutWorkspacesByWorkspaceIdMembersByMemberIdData = {
   body: MemberRoleUpdatePayload
   path: {
     member_id: string
@@ -1127,20 +1127,20 @@ export type PatchWorkspacesByWorkspaceIdMembersByMemberIdData = {
   url: '/workspaces/{workspace_id}/members/{member_id}'
 }
 
-export type PatchWorkspacesByWorkspaceIdMembersByMemberIdErrors = {
+export type PutWorkspacesByWorkspaceIdMembersByMemberIdErrors = {
   422: ErrorBody
   default: ErrorBody
 }
 
-export type PatchWorkspacesByWorkspaceIdMembersByMemberIdError
-  = PatchWorkspacesByWorkspaceIdMembersByMemberIdErrors[keyof PatchWorkspacesByWorkspaceIdMembersByMemberIdErrors]
+export type PutWorkspacesByWorkspaceIdMembersByMemberIdError
+  = PutWorkspacesByWorkspaceIdMembersByMemberIdErrors[keyof PutWorkspacesByWorkspaceIdMembersByMemberIdErrors]
 
-export type PatchWorkspacesByWorkspaceIdMembersByMemberIdResponses = {
+export type PutWorkspacesByWorkspaceIdMembersByMemberIdResponses = {
   200: MemberActionResponse
 }
 
-export type PatchWorkspacesByWorkspaceIdMembersByMemberIdResponse
-  = PatchWorkspacesByWorkspaceIdMembersByMemberIdResponses[keyof PatchWorkspacesByWorkspaceIdMembersByMemberIdResponses]
+export type PutWorkspacesByWorkspaceIdMembersByMemberIdResponse
+  = PutWorkspacesByWorkspaceIdMembersByMemberIdResponses[keyof PutWorkspacesByWorkspaceIdMembersByMemberIdResponses]
 
 export type PostWorkspacesByWorkspaceIdSwitchData = {
   body?: never

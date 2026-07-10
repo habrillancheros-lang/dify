@@ -915,6 +915,19 @@ class TestTenantService:
         assert other_tenant_join.current is False
         mock_account.set_tenant_id.assert_called_once_with(tenant.id)
 
+    def test_switch_tenant_defers_commit_to_caller(self):
+        account = TestAccountAssociatedDataFactory.create_account_mock()
+        tenant_join = TestAccountAssociatedDataFactory.create_tenant_join_mock(
+            tenant_id="tenant-456", account_id="user-123", current=False
+        )
+        session = MagicMock()
+        session.scalar.return_value = tenant_join
+
+        TenantService.switch_tenant(account, "tenant-456", session=session, commit=False)
+
+        session.flush.assert_called_once_with()
+        session.commit.assert_not_called()
+
     @pytest.mark.parametrize("sqlite_session", [(Tenant,)], indirect=True)
     def test_switch_tenant_no_tenant_id(self, sqlite_session: Session):
         """Test tenant switching without providing tenant ID."""

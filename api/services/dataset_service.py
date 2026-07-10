@@ -26,7 +26,6 @@ from core.rag.retrieval.retrieval_methods import RetrievalMethod
 from enums.cloud_plan import CloudPlan
 from events.dataset_event import dataset_was_deleted
 from events.document_event import document_was_deleted
-from extensions.ext_database import db
 from extensions.ext_redis import redis_client
 from graphon.file import helpers as file_helpers
 from graphon.model_runtime.entities.model_entities import ModelFeature, ModelType
@@ -108,6 +107,10 @@ from tasks.retry_document_indexing_task import retry_document_indexing_task
 from tasks.sync_website_document_indexing_task import sync_website_document_indexing_task
 
 logger = logging.getLogger(__name__)
+
+
+def _session_for_helpers(session: Session) -> Session:
+    return session
 
 
 class ProcessRulesDict(TypedDict):
@@ -247,8 +250,8 @@ class DatasetService:
 
     @staticmethod
     def get_datasets(
-        page,
-        per_page,
+        page: int,
+        per_page: int,
         session: Session,
         tenant_id=None,
         user=None,
@@ -351,7 +354,7 @@ class DatasetService:
             else:
                 return [], 0
 
-        datasets = paginate_query(query, page=page, per_page=per_page, max_per_page=100)
+        datasets = paginate_query(query, session=session, page=page, per_page=per_page, max_per_page=100)
 
         return datasets.items, datasets.total
 
@@ -374,14 +377,16 @@ class DatasetService:
 
     @staticmethod
     def get_datasets_by_ids(
-        ids,
-        tenant_id,
+        ids: list[str] | None,
+        tenant_id: str,
         user=None,
         accessible_dataset_ids: list[str] | None = None,
         include_own_datasets: bool = False,
+        *,
+        session: Session,
     ):
         # Check if ids is not empty to avoid WHERE false condition
-        if not ids or len(ids) == 0:
+        if not ids:
             return [], 0
         stmt = select(Dataset).where(Dataset.id.in_(ids), Dataset.tenant_id == tenant_id)
 
@@ -395,7 +400,7 @@ class DatasetService:
                 accessible_filter = sa.or_(Dataset.maintainer == user.id, accessible_filter)
             stmt = stmt.where(accessible_filter)
 
-        datasets = paginate_query(stmt, page=1, per_page=len(ids), max_per_page=len(ids))
+        datasets = paginate_query(stmt, session=session, page=1, per_page=len(ids), max_per_page=len(ids))
 
         return datasets.items, datasets.total
 
@@ -484,7 +489,7 @@ class DatasetService:
             )
             session.add(external_knowledge_binding)
 
-        session.commit()
+        session.flush()
         enterprise_rbac_service.try_sync_creator_access_policy_member_bindings(
             tenant_id,
             account.id,
@@ -541,7 +546,7 @@ class DatasetService:
             pipeline_id=pipeline.id,
         )
         session.add(dataset)
-        session.commit()
+        session.flush()
         return dataset
 
     @staticmethod
@@ -733,7 +738,7 @@ class DatasetService:
         )
 
         # Commit changes to database
-        session.commit()
+        session.flush()
 
         return dataset
 
@@ -805,7 +810,7 @@ class DatasetService:
 
         # Update dataset in database
         session.execute(update(Dataset).where(Dataset.id == dataset.id).values(**filtered_data))
-        session.commit()
+        session.flush()
 
         # Reload dataset to get updated values
         session.refresh(dataset)
@@ -907,7 +912,7 @@ class DatasetService:
                     session.add(draft_workflow)
 
             # Commit all changes in one transaction
-            session.commit()
+            session.flush()
 
         except Exception:
             logging.exception("Failed to update pipeline knowledge base node data")
@@ -1326,7 +1331,7 @@ class DatasetService:
             if knowledge_configuration.summary_index_setting is not None:
                 dataset.summary_index_setting = knowledge_configuration.summary_index_setting
             session.add(dataset)
-            session.commit()
+            session.flush()
             if action:
                 deal_dataset_index_update_task.delay(dataset.id, action)
 
@@ -1342,7 +1347,7 @@ class DatasetService:
         dataset_was_deleted.send(dataset)
 
         session.delete(dataset)
-        session.commit()
+        session.flush()
         return True
 
     @staticmethod
@@ -1397,10 +1402,10 @@ class DatasetService:
                     raise NoPermissionError("You do not have permission to access this dataset.")
 
     @staticmethod
-    def get_dataset_queries(dataset_id: str, page: int, per_page: int):
-        stmt = select(DatasetQuery).filter_by(dataset_id=dataset_id).order_by(db.desc(DatasetQuery.created_at))
+    def get_dataset_queries(dataset_id: str, page: int, per_page: int, session: Session):
+        stmt = select(DatasetQuery).filter_by(dataset_id=dataset_id).order_by(DatasetQuery.created_at.desc())
 
-        dataset_queries = paginate_query(stmt, page=page, per_page=per_page, max_per_page=100)
+        dataset_queries = paginate_query(stmt, page=page, per_page=per_page, max_per_page=100, session=session)
 
         return dataset_queries.items, dataset_queries.total
 
@@ -1422,7 +1427,7 @@ class DatasetService:
             raise ValueError("Current user or current user id not found")
         dataset.updated_by = current_user.id
         dataset.updated_at = naive_utc_now()
-        session.commit()
+        session.flush()
 
     @staticmethod
     def get_dataset_auto_disable_logs(dataset_id: str, session: Session) -> AutoDisableLogsDict:
@@ -1687,7 +1692,7 @@ class DocumentService:
             .execution_options(synchronize_session=False)
         )
         updated_count = result.rowcount  # type: ignore[union-attr,attr-defined]
-        session.commit()
+        session.flush()
         logger.info(
             "Updated need_summary to %s for %d documents in dataset %s",
             need_summary,
@@ -1959,7 +1964,7 @@ class DocumentService:
         )
 
         session.delete(document)
-        session.commit()
+        session.flush()
 
     @staticmethod
     def delete_documents(
@@ -1989,7 +1994,7 @@ class DocumentService:
         # to avoid deadlock between main transaction and async task
         for document in documents:
             session.delete(document)
-        session.commit()
+        session.flush()
 
         # Dispatch cleanup task after commit to avoid lock contention
         # Task cleans up segments, files, and vector indexes
@@ -2027,7 +2032,7 @@ class DocumentService:
                 .values(name=name)
             )
 
-        session.commit()
+        session.flush()
 
         return document
 
@@ -2048,7 +2053,7 @@ class DocumentService:
         document.paused_at = naive_utc_now()
 
         session.add(document)
-        session.commit()
+        session.flush()
         # set document paused flag
         indexing_cache_key = f"document_{document.id}_is_paused"
         redis_client.setnx(indexing_cache_key, "True")
@@ -2063,7 +2068,7 @@ class DocumentService:
         document.paused_at = None
 
         session.add(document)
-        session.commit()
+        session.flush()
         # delete paused flag
         indexing_cache_key = f"document_{document.id}_is_paused"
         redis_client.delete(indexing_cache_key)
@@ -2081,7 +2086,7 @@ class DocumentService:
             # retry document indexing
             document.indexing_status = IndexingStatus.WAITING
             session.add(document)
-            session.commit()
+            session.flush()
 
             redis_client.setex(retry_indexing_cache_key, 600, 1)
         # trigger async task
@@ -2104,7 +2109,7 @@ class DocumentService:
             data_source_info["mode"] = "scrape"
             document.data_source_info = json.dumps(data_source_info, ensure_ascii=False)
         session.add(document)
-        session.commit()
+        session.flush()
 
         redis_client.setex(sync_indexing_cache_key, 600, 1)
 
@@ -2420,7 +2425,7 @@ class DocumentService:
                             document_ids.append(document.id)
                             documents.append(document)
                             position += 1
-                    session.commit()
+                    session.flush()
 
                     # trigger async task
                     if document_ids:
@@ -2543,7 +2548,7 @@ class DocumentService:
     #                     )
     #                     return
     #                 session.add(dataset_process_rule)
-    #                 session.commit()
+    #                 session.flush()
     #         lock_name = "add_document_lock_dataset_id_{}".format(dataset.id)
     #         with redis_client.lock(lock_name, timeout=600):
     #             position = DocumentService.get_documents_position(dataset.id)
@@ -2703,7 +2708,7 @@ class DocumentService:
     #                     document_ids.append(document.id)
     #                     documents.append(document)
     #                     position += 1
-    #             session.commit()
+    #             session.flush()
 
     #             # trigger async task
     #             if document_ids:
@@ -2784,7 +2789,7 @@ class DocumentService:
         return document
 
     @staticmethod
-    def get_tenant_documents_count(*, session: Session):
+    def get_tenant_documents_count(session: Session):
         assert isinstance(current_user, Account)
 
         documents_count = (
@@ -2837,7 +2842,7 @@ class DocumentService:
                 )
             if dataset_process_rule is not None:
                 session.add(dataset_process_rule)
-                session.commit()
+                session.flush()
                 document.dataset_process_rule_id = dataset_process_rule.id
         # update document data source
         if document_data.data_source:
@@ -2920,7 +2925,7 @@ class DocumentService:
         document.created_from = created_from
         document.doc_form = IndexStructureType(document_data.doc_form)
         session.add(document)
-        session.commit()
+        session.flush()
         # update document segment
 
         session.execute(
@@ -2928,7 +2933,7 @@ class DocumentService:
             .where(DocumentSegment.document_id == document.id)
             .values(status=SegmentStatus.RE_SEGMENT)
         )
-        session.commit()
+        session.flush()
         # trigger async task
         document_indexing_update_task.delay(document.dataset_id, document.id)
         return document
@@ -3011,7 +3016,7 @@ class DocumentService:
         cut_name = documents[0].name[:cut_length]
         dataset.name = cut_name + "..."
         dataset.description = "useful for when you want to answer queries about the " + documents[0].name
-        session.commit()
+        session.flush()
 
         return dataset, documents, batch
 
@@ -3180,7 +3185,7 @@ class DocumentService:
                     session.add(document)
 
                 # Batch commit all changes
-                session.commit()
+                session.flush()
             except Exception as e:
                 # Rollback on any error
                 session.rollback()
@@ -3379,7 +3384,7 @@ class SegmentService:
             assert document.word_count is not None
             document.word_count += segment_document.word_count
             session.add(document)
-            session.commit()
+            session.flush()
 
             if args["attachment_ids"]:
                 for attachment_id in args["attachment_ids"]:
@@ -3391,18 +3396,14 @@ class SegmentService:
                         attachment_id=attachment_id,
                     )
                     session.add(binding)
-                session.commit()
+                session.flush()
 
             # save vector index
             try:
                 keywords = args.get("keywords")
                 keywords_list = [keywords] if keywords is not None else None
                 VectorService.create_segments_vector(
-                    keywords_list,
-                    [segment_document],
-                    dataset,
-                    document.doc_form,
-                    session,
+                    keywords_list, [segment_document], dataset, document.doc_form, session=session
                 )
             except Exception as e:
                 logger.exception("create segment index failed")
@@ -3410,7 +3411,7 @@ class SegmentService:
                 segment_document.disabled_at = naive_utc_now()
                 segment_document.status = SegmentStatus.ERROR
                 segment_document.error = str(e)
-                session.commit()
+                session.flush()
             segment = session.get(DocumentSegment, segment_document.id)
             return segment
         except LockNotOwnedError:
@@ -3491,11 +3492,7 @@ class SegmentService:
                 try:
                     # save vector index
                     VectorService.create_segments_vector(
-                        keywords_list,
-                        pre_segment_data_list,
-                        dataset,
-                        document.doc_form,
-                        session,
+                        keywords_list, pre_segment_data_list, dataset, document.doc_form, session=session
                     )
                 except Exception as e:
                     logger.exception("create segment index failed")
@@ -3504,7 +3501,7 @@ class SegmentService:
                         segment_document.disabled_at = naive_utc_now()
                         segment_document.status = SegmentStatus.ERROR
                         segment_document.error = str(e)
-                session.commit()
+                session.flush()
                 return segment_data_list
         except LockNotOwnedError:
             pass
@@ -3533,7 +3530,7 @@ class SegmentService:
                     segment.disabled_at = naive_utc_now()
                     segment.disabled_by = current_user.id
                     session.add(segment)
-                    session.commit()
+                    session.flush()
                     # Set cache to prevent indexing the same segment multiple times
                     redis_client.setex(indexing_cache_key, 600, 1)
                     disable_segment_from_index_task.delay(segment.id)
@@ -3562,7 +3559,7 @@ class SegmentService:
                 segment.disabled_at = None
                 segment.disabled_by = None
                 session.add(segment)
-                session.commit()
+                session.flush()
                 # update document word count
                 if word_count_change != 0:
                     assert document.word_count is not None
@@ -3594,18 +3591,12 @@ class SegmentService:
                     processing_rule = session.get(DatasetProcessRule, document.dataset_process_rule_id)
                     if processing_rule:
                         VectorService.generate_child_chunks(
-                            segment,
-                            document,
-                            dataset,
-                            embedding_model_instance,
-                            processing_rule,
-                            session,
-                            True,
+                            segment, document, dataset, embedding_model_instance, processing_rule, True, session=session
                         )
                 elif document.doc_form in (IndexStructureType.PARAGRAPH_INDEX, IndexStructureType.QA_INDEX):
                     if args.enabled or keyword_changed:
                         # update segment vector index
-                        VectorService.update_segment_vector(args.keywords, segment, dataset)
+                        VectorService.update_segment_vector(args.keywords, segment, dataset, session=session)
                 # update summary index if summary is provided and has changed
                 if args.summary is not None:
                     # When user manually provides summary, allow saving even if summary_index_setting doesn't exist
@@ -3680,7 +3671,7 @@ class SegmentService:
                     document.word_count = max(0, document.word_count + word_count_change)
                     session.add(document)
                 session.add(segment)
-                session.commit()
+                session.flush()
                 if document.doc_form == IndexStructureType.PARENT_CHILD_INDEX and args.regenerate_child_chunks:
                     # get embedding model instance
                     if dataset.indexing_technique == IndexTechniqueType.HIGH_QUALITY:
@@ -3705,17 +3696,11 @@ class SegmentService:
                     processing_rule = session.get(DatasetProcessRule, document.dataset_process_rule_id)
                     if processing_rule:
                         VectorService.generate_child_chunks(
-                            segment,
-                            document,
-                            dataset,
-                            embedding_model_instance,
-                            processing_rule,
-                            session,
-                            True,
+                            segment, document, dataset, embedding_model_instance, processing_rule, True, session=session
                         )
                 elif document.doc_form in (IndexStructureType.PARAGRAPH_INDEX, IndexStructureType.QA_INDEX):
                     # update segment vector index
-                    VectorService.update_segment_vector(args.keywords, segment, dataset)
+                    VectorService.update_segment_vector(args.keywords, segment, dataset, session=session)
                 # Handle summary index when content changed
                 if dataset.indexing_technique == IndexTechniqueType.HIGH_QUALITY:
                     from models.dataset import DocumentSegmentSummary
@@ -3795,14 +3780,14 @@ class SegmentService:
                                     logger.exception("Failed to regenerate summary for segment %s", segment.id)
                                     # Don't fail the entire update if summary regeneration fails
             # update multimodel vector index
-            VectorService.update_multimodel_vector(segment, args.attachment_ids or [], dataset, session)
+            VectorService.update_multimodel_vector(segment, args.attachment_ids or [], dataset, session=session)
         except Exception as e:
             logger.exception("update segment index failed")
             segment.enabled = False
             segment.disabled_at = naive_utc_now()
             segment.status = SegmentStatus.ERROR
             segment.error = str(e)
-            session.commit()
+            session.flush()
         new_segment = session.get(DocumentSegment, segment.id)
         if not new_segment:
             raise ValueError("new_segment is not found")
@@ -3841,7 +3826,7 @@ class SegmentService:
         assert document.word_count is not None
         document.word_count -= segment.word_count
         session.add(document)
-        session.commit()
+        session.flush()
 
     @classmethod
     def delete_segments(cls, segment_ids: list, document: Document, dataset: Dataset, session: Session):
@@ -3894,7 +3879,7 @@ class SegmentService:
 
         # Delete database records
         session.execute(delete(DocumentSegment).where(DocumentSegment.id.in_(segment_ids)))
-        session.commit()
+        session.flush()
 
     @classmethod
     def update_segments_status(
@@ -3933,7 +3918,7 @@ class SegmentService:
                     segment.disabled_by = None
                     session.add(segment)
                     real_deal_segment_ids.append(segment.id)
-                session.commit()
+                session.flush()
 
                 enable_segments_to_index_task.delay(real_deal_segment_ids, dataset.id, document.id)
             case "disable":
@@ -3958,7 +3943,7 @@ class SegmentService:
                     segment.disabled_by = current_user.id
                     session.add(segment)
                     real_deal_segment_ids.append(segment.id)
-                session.commit()
+                session.flush()
 
                 disable_segments_from_index_task.delay(real_deal_segment_ids, dataset.id, document.id)
 
@@ -4007,7 +3992,7 @@ class SegmentService:
                 logger.exception("create child chunk index failed")
                 session.rollback()
                 raise ChildChunkIndexingError(str(e))
-            session.commit()
+            session.flush()
 
             return child_chunk
 
@@ -4078,7 +4063,7 @@ class SegmentService:
                     session.flush()
                     new_child_chunks.append(child_chunk)
             VectorService.update_child_chunk_vector(new_child_chunks, update_child_chunks, delete_child_chunks, dataset)
-            session.commit()
+            session.flush()
         except Exception as e:
             logger.exception("update child chunk index failed")
             session.rollback()
@@ -4105,7 +4090,7 @@ class SegmentService:
             child_chunk.type = SegmentType.CUSTOMIZED
             session.add(child_chunk)
             VectorService.update_child_chunk_vector([], [child_chunk], [], dataset)
-            session.commit()
+            session.flush()
         except Exception as e:
             logger.exception("update child chunk index failed")
             session.rollback()
@@ -4121,11 +4106,19 @@ class SegmentService:
             logger.exception("delete child chunk index failed")
             session.rollback()
             raise ChildChunkDeleteIndexError(str(e))
-        session.commit()
+        session.flush()
 
     @classmethod
     def get_child_chunks(
-        cls, segment_id: str, document_id: str, dataset_id: str, page: int, limit: int, keyword: str | None = None
+        cls,
+        segment_id: str,
+        document_id: str,
+        dataset_id: str,
+        page: int,
+        limit: int,
+        keyword: str | None = None,
+        *,
+        session: Session,
     ):
         assert isinstance(current_user, Account)
 
@@ -4142,7 +4135,7 @@ class SegmentService:
         if keyword:
             escaped_keyword = helper.escape_like_pattern(keyword)
             query = query.where(ChildChunk.content.ilike(f"%{escaped_keyword}%", escape="\\"))
-        return paginate_query(query, page=page, per_page=limit, max_per_page=100)
+        return paginate_query(query, session=session, page=page, per_page=limit, max_per_page=100)
 
     @classmethod
     def get_child_chunk_by_id(cls, child_chunk_id: str, tenant_id: str, session: Session) -> ChildChunk | None:
@@ -4179,6 +4172,8 @@ class SegmentService:
         keyword: str | None = None,
         page: int = 1,
         limit: int = 20,
+        *,
+        session: Session,
     ):
         """Get segments for a document with optional filtering."""
         query = select(DocumentSegment).where(
@@ -4194,7 +4189,7 @@ class SegmentService:
             query = query.where(DocumentSegment.content.ilike(f"%{escaped_keyword}%", escape="\\"))
 
         query = query.order_by(DocumentSegment.position.asc(), DocumentSegment.id.asc())
-        paginated_segments = paginate_query(query, page=page, per_page=limit, max_per_page=100)
+        paginated_segments = paginate_query(query, session=session, page=page, per_page=limit, max_per_page=100)
 
         return paginated_segments.items, paginated_segments.total
 
@@ -4282,7 +4277,7 @@ class DatasetCollectionBindingService:
                 type=collection_type,
             )
             session.add(dataset_collection_binding)
-            session.commit()
+            session.flush()
         return dataset_collection_binding
 
     @classmethod
@@ -4328,7 +4323,7 @@ class DatasetPermissionService:
                 permissions.append(permission)
 
             session.add_all(permissions)
-            session.commit()
+            session.flush()
         except Exception as e:
             session.rollback()
             raise e
@@ -4354,7 +4349,7 @@ class DatasetPermissionService:
     def clear_partial_member_list(cls, dataset_id, session: Session):
         try:
             session.execute(delete(DatasetPermission).where(DatasetPermission.dataset_id == dataset_id))
-            session.commit()
+            session.flush()
         except Exception as e:
             session.rollback()
             raise e

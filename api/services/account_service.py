@@ -302,7 +302,7 @@ class AccountService:
         return row is not None
 
     @staticmethod
-    def get_account_by_id(account_id: str, *, session: Session) -> Account | None:
+    def get_account_by_id(account_id: str, session: Session) -> Account | None:
         """Plain ``Account`` getter — no banned check, no tenant rotation,
         no ``last_active_at`` write. Use this from read-only identity
         endpoints (``/openapi/v1/account``) where ``load_user``'s
@@ -1512,8 +1512,17 @@ class TenantService:
         return tenant
 
     @staticmethod
-    def switch_tenant(account: Account, tenant_id: str | None = None, *, session: Session):
-        """Switch the current workspace for the account"""
+    def switch_tenant(
+        account: Account,
+        tenant_id: str | None = None,
+        *,
+        session: Session,
+        commit: bool = True,
+    ):
+        """Switch the current workspace for the account.
+
+        Set ``commit=False`` when the caller owns the surrounding transaction.
+        """
 
         # Ensure tenant_id is provided
         if tenant_id is None:
@@ -1542,7 +1551,10 @@ class TenantService:
             tenant_account_join.last_opened_at = naive_utc_now()
             # Set the current tenant for the account
             account.set_tenant_id(tenant_account_join.tenant_id)
-            session.commit()
+            if commit:
+                session.commit()
+            else:
+                session.flush()
 
     @staticmethod
     def get_tenant_members(tenant: Tenant, *, session: Session) -> list[Account]:

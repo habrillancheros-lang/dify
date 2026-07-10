@@ -32,11 +32,11 @@ class ChatAppRunner(AppRunner):
 
     def run(
         self,
-        session: Session,
         application_generate_entity: ChatAppGenerateEntity,
         queue_manager: AppQueueManager,
         conversation: Conversation,
         message: Message,
+        session: Session,
     ):
         """
         Run application
@@ -49,10 +49,10 @@ class ChatAppRunner(AppRunner):
         app_config = application_generate_entity.app_config
         app_config = cast(ChatAppConfig, app_config)
         stmt = select(App).where(App.id == app_config.app_id)
-        with create_session() as session:
-            app_record = session.scalar(stmt)
+        with create_session() as read_session:
+            app_record = read_session.scalar(stmt)
             if app_record:
-                session.expunge(app_record)
+                read_session.expunge(app_record)
         if not app_record:
             raise ValueError("App not found")
 
@@ -123,6 +123,7 @@ class ChatAppRunner(AppRunner):
                 query=query,
                 user_id=application_generate_entity.user_id,
                 invoke_from=application_generate_entity.invoke_from,
+                session=session,
             )
 
             if annotation_reply:

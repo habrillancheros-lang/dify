@@ -3,6 +3,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from core.rag.models.document import Document
 from models.dataset import Dataset
 
@@ -12,11 +14,11 @@ class BaseKeyword(ABC):
         self.dataset = dataset
 
     @abstractmethod
-    def create(self, texts: list[Document], **kwargs) -> BaseKeyword:
+    def create(self, texts: list[Document], session: Session, **kwargs: Any) -> BaseKeyword:
         raise NotImplementedError
 
     @abstractmethod
-    def add_texts(self, texts: list[Document], **kwargs):
+    def add_texts(self, texts: list[Document], session: Session, **kwargs: Any):
         raise NotImplementedError
 
     @abstractmethod
@@ -24,7 +26,7 @@ class BaseKeyword(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def delete_by_ids(self, ids: list[str]):
+    def delete_by_ids(self, ids: list[str], session: Session, **kwargs: Any):
         raise NotImplementedError
 
     @abstractmethod

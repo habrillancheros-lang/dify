@@ -10,9 +10,13 @@ from werkzeug.exceptions import Forbidden, InternalServerError, NotFound
 
 import services
 from controllers.common.fields import UsageCountResponse
-from controllers.common.schema import query_params_from_model, register_response_schema_models, register_schema_models
+from controllers.common.schema import (
+    query_params_from_model,
+    register_response_schema_models,
+    register_schema_models,
+)
+from controllers.common.session import with_session
 from controllers.console import console_ns
-from controllers.console.app.wraps import with_session
 from controllers.console.datasets.error import DatasetNameDuplicateError
 from controllers.console.wraps import (
     RBACPermission,
@@ -162,11 +166,12 @@ class ExternalApiTemplateListApi(Resource):
     @login_required
     @with_current_tenant_id
     @account_initialization_required
-    def get(self, current_tenant_id: str):
+    @with_session(write=False)
+    def get(self, session: Session, current_tenant_id: str):
         query = ExternalApiTemplateListQuery.model_validate(request.args.to_dict())
 
         external_knowledge_apis, total = ExternalDatasetService.get_external_knowledge_apis(
-            query.page, query.limit, current_tenant_id, query.keyword
+            query.page, query.limit, current_tenant_id, query.keyword, session=session
         )
         return ExternalKnowledgeApiListResponse(
             data=[ExternalKnowledgeApiResponse.model_validate(item) for item in external_knowledge_apis],

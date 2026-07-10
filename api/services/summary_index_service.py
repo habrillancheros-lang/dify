@@ -1009,6 +1009,8 @@ class SummaryIndexService:
     def delete_summaries_for_segments(
         dataset: Dataset,
         segment_ids: list[str] | None = None,
+        *,
+        session: Session,
     ) -> None:
         """
         Delete summary records and vectors for segments (used only for actual deletion scenarios).
@@ -1018,30 +1020,29 @@ class SummaryIndexService:
             dataset: Dataset containing the segments
             segment_ids: List of segment IDs to delete summaries for. If None, delete all.
         """
-        with session_factory.create_session() as session:
-            stmt = select(DocumentSegmentSummary).where(DocumentSegmentSummary.dataset_id == dataset.id)
+        stmt = select(DocumentSegmentSummary).where(DocumentSegmentSummary.dataset_id == dataset.id)
 
-            if segment_ids:
-                stmt = stmt.where(DocumentSegmentSummary.chunk_id.in_(segment_ids))
+        if segment_ids:
+            stmt = stmt.where(DocumentSegmentSummary.chunk_id.in_(segment_ids))
 
-            summaries = session.scalars(stmt).all()
+        summaries = session.scalars(stmt).all()
 
-            if not summaries:
-                return
+        if not summaries:
+            return
 
             # Delete from vector database
-            if dataset.indexing_technique == IndexTechniqueType.HIGH_QUALITY:
-                summary_node_ids = [s.summary_index_node_id for s in summaries if s.summary_index_node_id]
-                if summary_node_ids:
-                    vector = Vector(dataset)
-                    vector.delete_by_ids(summary_node_ids)
+        if dataset.indexing_technique == IndexTechniqueType.HIGH_QUALITY:
+            summary_node_ids = [s.summary_index_node_id for s in summaries if s.summary_index_node_id]
+            if summary_node_ids:
+                vector = Vector(dataset)
+                vector.delete_by_ids(summary_node_ids)
 
             # Delete summary records
-            for summary in summaries:
-                session.delete(summary)
+        for summary in summaries:
+            session.delete(summary)
 
-            session.commit()
-            logger.info("Deleted %s summary records for dataset %s", len(summaries), dataset.id)
+        session.flush()
+        logger.info("Deleted %s summary records for dataset %s", len(summaries), dataset.id)
 
     @staticmethod
     def update_summary_for_segment(

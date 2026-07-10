@@ -119,6 +119,7 @@ def test_trial_dataset_list_preserves_slim_dataset_fields(app: Flask):
     api = module.DatasetListApi()
     method = unwrap(api.get)
     app_model = SimpleNamespace(tenant_id="tenant-1")
+    session = MagicMock()
 
     with (
         app.test_request_context("/?page=1&limit=20&ids=dataset-1"),
@@ -128,9 +129,9 @@ def test_trial_dataset_list_preserves_slim_dataset_fields(app: Flask):
             return_value=([DatasetListItem()], 1),
         ) as get_datasets,
     ):
-        result = method(api, app_model)
+        result = method(api, session, app_model)
 
-    get_datasets.assert_called_once_with(["dataset-1"], "tenant-1")
+    get_datasets.assert_called_once_with(["dataset-1"], "tenant-1", session=session)
     assert result == {
         "data": [
             {

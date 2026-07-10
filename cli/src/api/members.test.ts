@@ -154,12 +154,12 @@ describe('MembersClient.updateRole', () => {
     await stub?.stop()
   })
 
-  it('PATCHes role payload to the member resource', async () => {
+  it('PUTs role payload to the member resource', async () => {
     stub = await startStubServer(cap => jsonResponder(200, { result: 'success' }, cap))
 
     const result = await makeClient(stub.url).updateRole('ws-1', 'm-1', { role: 'admin' })
 
-    expect(stub.captured.method).toBe('PATCH')
+    expect(stub.captured.method).toBe('PUT')
     expect(stub.captured.url).toBe('/openapi/v1/workspaces/ws-1/members/m-1')
     expect(JSON.parse(stub.captured.body ?? '{}')).toEqual({ role: 'admin' })
     expect(result.result).toBe('success')

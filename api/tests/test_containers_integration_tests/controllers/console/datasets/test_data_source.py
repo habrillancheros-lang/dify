@@ -238,7 +238,7 @@ class TestDataSourceNotionListApi:
             ),
         ):
             with pytest.raises(NotFound):
-                method(api, "tenant-1", current_user)
+                method(api, MagicMock(), "tenant-1", current_user)
 
     def test_get_success_no_dataset_id(self, app: Flask, current_user: Account, mock_engine: None) -> None:
         api = DataSourceNotionListApi()
@@ -277,7 +277,7 @@ class TestDataSourceNotionListApi:
                 ),
             ),
         ):
-            response, status = method(api, "tenant-1", current_user)
+            response, status = method(api, MagicMock(), "tenant-1", current_user)
 
         assert status == 200
 
@@ -343,7 +343,7 @@ class TestDataSourceNotionListApi:
                 ),
             ),
         ):
-            response, status = method(api, tenant_id, current_user)
+            response, status = method(api, db_session_with_containers, tenant_id, current_user)
 
         assert status == 200
 
@@ -366,7 +366,7 @@ class TestDataSourceNotionListApi:
             patch("controllers.console.datasets.data_source.sessionmaker"),
         ):
             with pytest.raises(ValueError):
-                method(api, "tenant-1", current_user)
+                method(api, MagicMock(), "tenant-1", current_user)
 
 
 class TestDataSourceNotionPreviewApi:
@@ -429,7 +429,7 @@ class TestDataSourceNotionIndexingEstimateApi:
                 return_value=MagicMock(model_dump=lambda: {"total_pages": 1}),
             ),
         ):
-            response, status = method(api, "tenant-1")
+            response, status = method(api, MagicMock(), "tenant-1")
 
         assert status == 200
 
@@ -458,7 +458,7 @@ class TestDataSourceNotionDatasetSyncApi:
                 return_value=None,
             ),
         ):
-            response, status = method(api, "ds-1")
+            response, status = method(api, MagicMock(), "ds-1")
 
         assert status == 200
 
@@ -474,7 +474,7 @@ class TestDataSourceNotionDatasetSyncApi:
             ),
         ):
             with pytest.raises(NotFound):
-                method(api, "ds-1")
+                method(api, MagicMock(), "ds-1")
 
 
 class TestDataSourceNotionDocumentSyncApi:
@@ -501,7 +501,7 @@ class TestDataSourceNotionDocumentSyncApi:
                 return_value=None,
             ),
         ):
-            response, status = method(api, "ds-1", "doc-1")
+            response, status = method(api, MagicMock(), "ds-1", "doc-1")
 
         assert status == 200
 
@@ -521,4 +521,4 @@ class TestDataSourceNotionDocumentSyncApi:
             ),
         ):
             with pytest.raises(NotFound):
-                method(api, "ds-1", "doc-1")
+                method(api, MagicMock(), "ds-1", "doc-1")

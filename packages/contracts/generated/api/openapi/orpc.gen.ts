@@ -42,9 +42,6 @@ import {
   zGetWorkspacesByWorkspaceIdPath,
   zGetWorkspacesByWorkspaceIdResponse,
   zGetWorkspacesResponse,
-  zPatchWorkspacesByWorkspaceIdMembersByMemberIdBody,
-  zPatchWorkspacesByWorkspaceIdMembersByMemberIdPath,
-  zPatchWorkspacesByWorkspaceIdMembersByMemberIdResponse,
   zPostAppsByAppIdFilesPath,
   zPostAppsByAppIdFilesResponse,
   zPostAppsByAppIdHumanInputFormsByFormTokenSubmitBody,
@@ -73,6 +70,9 @@ import {
   zPostWorkspacesByWorkspaceIdMembersResponse,
   zPostWorkspacesByWorkspaceIdSwitchPath,
   zPostWorkspacesByWorkspaceIdSwitchResponse,
+  zPutWorkspacesByWorkspaceIdMembersByMemberIdBody,
+  zPutWorkspacesByWorkspaceIdMembersByMemberIdPath,
+  zPutWorkspacesByWorkspaceIdMembersByMemberIdResponse,
 } from './zod.gen'
 
 export const get = oc
@@ -532,25 +532,25 @@ export const delete3 = oc
   .input(z.object({ params: zDeleteWorkspacesByWorkspaceIdMembersByMemberIdPath }))
   .output(zDeleteWorkspacesByWorkspaceIdMembersByMemberIdResponse)
 
-export const patch = oc
+export const put = oc
   .route({
     inputStructure: 'detailed',
-    method: 'PATCH',
-    operationId: 'patchWorkspacesByWorkspaceIdMembersByMemberId',
+    method: 'PUT',
+    operationId: 'putWorkspacesByWorkspaceIdMembersByMemberId',
     path: '/workspaces/{workspace_id}/members/{member_id}',
     tags: ['openapi'],
   })
   .input(
     z.object({
-      body: zPatchWorkspacesByWorkspaceIdMembersByMemberIdBody,
-      params: zPatchWorkspacesByWorkspaceIdMembersByMemberIdPath,
+      body: zPutWorkspacesByWorkspaceIdMembersByMemberIdBody,
+      params: zPutWorkspacesByWorkspaceIdMembersByMemberIdPath,
     }),
   )
-  .output(zPatchWorkspacesByWorkspaceIdMembersByMemberIdResponse)
+  .output(zPutWorkspacesByWorkspaceIdMembersByMemberIdResponse)
 
 export const byMemberId = {
   delete: delete3,
-  patch,
+  put,
 }
 
 export const get14 = oc

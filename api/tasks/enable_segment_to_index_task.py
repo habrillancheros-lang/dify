@@ -106,7 +106,7 @@ def enable_segment_to_index_task(segment_id: str):
                     )
 
             # save vector index
-            index_processor.load(dataset, [document], multimodal_documents=multimodel_documents)
+            index_processor.load(dataset, [document], multimodal_documents=multimodel_documents, session=session)
 
             # Enable summary index for this segment
             from services.summary_index_service import SummaryIndexService

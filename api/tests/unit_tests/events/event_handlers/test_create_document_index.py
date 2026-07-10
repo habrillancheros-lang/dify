@@ -1,6 +1,6 @@
 import logging
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, call, patch
 
 import pytest
 
@@ -79,6 +79,10 @@ def test_handle_runs_indexing_on_success(
     mock_indexing_runner: MagicMock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    timeline = MagicMock()
+    timeline.attach_mock(mock_session_factory.create_session.return_value.__enter__.return_value.commit, "commit")
+    timeline.attach_mock(mock_indexing_runner.run, "run")
+
     with (
         patch.object(handler_module, "session_factory", mock_session_factory),
         patch.object(handler_module, "IndexingRunner", return_value=mock_indexing_runner),
@@ -87,4 +91,5 @@ def test_handle_runs_indexing_on_success(
             handler_module.handle("dataset-1", document_ids=["doc-1"])
 
     mock_indexing_runner.run.assert_called_once()
+    assert timeline.mock_calls[:2] == [call.commit(), call.run(ANY, ANY)]
     assert "Processed dataset: dataset-1" in caplog.text

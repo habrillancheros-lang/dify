@@ -10,6 +10,7 @@ manager is replaced with a no-op so the thread body can run inline.
 from __future__ import annotations
 
 import contextlib
+import inspect
 import json
 
 import pytest
@@ -107,7 +108,7 @@ class TestGenerateSuccess:
         )
         mocker.patch(f"{MODULE}.MessageBasedAppQueueManager", return_value=mocker.MagicMock())
         thread_obj = mocker.MagicMock()
-        mocker.patch(f"{MODULE}.threading.Thread", return_value=thread_obj)
+        thread_constructor = mocker.patch(f"{MODULE}.threading.Thread", return_value=thread_obj)
         mocker.patch(f"{MODULE}.AgentAppGenerateResponseConverter.convert", return_value={"result": "ok"})
         file_mappings = [
             {
@@ -128,6 +129,8 @@ class TestGenerateSuccess:
 
         assert result == {"result": "ok"}
         thread_obj.start.assert_called_once()
+        worker_call = thread_constructor.call_args
+        inspect.signature(worker_call.kwargs["target"]).bind(**worker_call.kwargs["kwargs"])
         generator._resolve_agent.assert_called_once_with(
             app_model,
             invoke_from=InvokeFrom.WEB_APP,
@@ -303,7 +306,12 @@ class TestGenerateWorker:
         generator._resolve_agent_by_id = mocker.MagicMock(
             return_value=(mocker.MagicMock(), mocker.MagicMock(), mocker.MagicMock())
         )
-        mocker.patch(f"{MODULE}.db.session.get", return_value=mocker.MagicMock(id="app1"))
+        session = mocker.MagicMock()
+        session.get.return_value = mocker.MagicMock(id="app1")
+        session_context = mocker.MagicMock()
+        session_context.__enter__.return_value = session
+        session_maker = mocker.patch(f"{MODULE}.session_factory.get_session_maker").return_value
+        session_maker.begin.return_value = session_context
         mocker.patch(f"{MODULE}.db.session.close")
         mocker.patch(f"{MODULE}.DifyRunContext", return_value=mocker.MagicMock())
         mocker.patch(f"{MODULE}.build_dify_model_access", return_value=(mocker.MagicMock(), None))

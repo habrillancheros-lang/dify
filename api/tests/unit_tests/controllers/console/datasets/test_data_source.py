@@ -128,6 +128,7 @@ def test_notion_pre_import_pages_serializes_frontend_list_shape(flask_app: Flask
         get_online_document_pages=MagicMock(return_value=iter([online_document_message])),
         datasource_provider_type=MagicMock(return_value="online_document"),
     )
+    session = MagicMock()
 
     with (
         flask_app.test_request_context("/?credential_id=credential-1"),
@@ -140,7 +141,9 @@ def test_notion_pre_import_pages_serializes_frontend_list_shape(flask_app: Flask
         patch.object(module, "sessionmaker"),
         patch("core.datasource.datasource_manager.DatasourceManager.get_datasource_runtime", return_value=runtime),
     ):
-        response, status = unwrap(DataSourceNotionListApi().get)(DataSourceNotionListApi(), "tenant-1", current_user)
+        response, status = unwrap(DataSourceNotionListApi().get)(
+            DataSourceNotionListApi(), session, "tenant-1", current_user
+        )
 
     assert status == 200
     assert response == {

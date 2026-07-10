@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from core.app.app_config.entities import EasyUIBasedAppModelConfigFrom, ModelConfigEntity, PromptTemplateEntity
 from core.app.apps.chat.app_config_manager import ChatAppConfigManager
@@ -98,7 +98,7 @@ class TestChatAppConfigManager:
                 side_effect=_add_key("sensitive_word_avoidance", 11),
             ),
         ):
-            filtered = ChatAppConfigManager.config_validate(tenant_id="t1", config=config)
+            filtered = ChatAppConfigManager.config_validate(session=MagicMock(), tenant_id="t1", config=config)
 
         assert filtered["model"] == 1
         assert filtered["inputs"] == 2

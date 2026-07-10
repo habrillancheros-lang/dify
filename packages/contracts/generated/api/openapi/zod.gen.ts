@@ -976,9 +976,9 @@ export const zDeleteWorkspacesByWorkspaceIdMembersByMemberIdPath = z.object({
  */
 export const zDeleteWorkspacesByWorkspaceIdMembersByMemberIdResponse = zMemberActionResponse
 
-export const zPatchWorkspacesByWorkspaceIdMembersByMemberIdBody = zMemberRoleUpdatePayload
+export const zPutWorkspacesByWorkspaceIdMembersByMemberIdBody = zMemberRoleUpdatePayload
 
-export const zPatchWorkspacesByWorkspaceIdMembersByMemberIdPath = z.object({
+export const zPutWorkspacesByWorkspaceIdMembersByMemberIdPath = z.object({
   member_id: z.string(),
   workspace_id: z.string(),
 })
@@ -986,7 +986,7 @@ export const zPatchWorkspacesByWorkspaceIdMembersByMemberIdPath = z.object({
 /**
  * Role updated
  */
-export const zPatchWorkspacesByWorkspaceIdMembersByMemberIdResponse = zMemberActionResponse
+export const zPutWorkspacesByWorkspaceIdMembersByMemberIdResponse = zMemberActionResponse
 
 export const zPostWorkspacesByWorkspaceIdSwitchPath = z.object({
   workspace_id: z.string(),

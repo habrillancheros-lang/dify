@@ -93,10 +93,7 @@ def test_save_document_with_dataset_id_ignores_lock_not_owned(
 
     # Avoid touching real doc_form logic
     monkeypatch.setattr("services.dataset_service.DatasetService.check_doc_form", lambda *a, **k: None)
-    # Avoid real DB interactions
-    db_mock = Mock()
-    db_mock.session = Mock()
-    monkeypatch.setattr("services.dataset_service.db", db_mock)
+    session = Mock()
 
     # Act: this would hit the redis lock, whose __enter__ raises LockNotOwnedError.
     # Our implementation should catch it and still return (documents, batch).
@@ -104,7 +101,7 @@ def test_save_document_with_dataset_id_ignores_lock_not_owned(
         dataset=dataset,
         knowledge_config=knowledge_config,
         account=account,
-        session=db_mock.session,
+        session=session,
     )
 
     # Assert
@@ -144,14 +141,11 @@ def test_add_segment_ignores_lock_not_owned(
         "keywords": ["k1", "k2"],
     }
 
-    # Avoid real DB operations
-    db_mock = Mock()
-    db_mock.session = Mock()
-    monkeypatch.setattr("services.dataset_service.db", db_mock)
+    session = Mock()
     monkeypatch.setattr("services.dataset_service.VectorService", Mock())
 
     # Act
-    result = SegmentService.create_segment(args=args, document=document, dataset=dataset, session=db_mock.session)
+    result = SegmentService.create_segment(args=args, document=document, dataset=dataset, session=session)
 
     # Assert
     # Under LockNotOwnedError except, add_segment should swallow the error and return None.

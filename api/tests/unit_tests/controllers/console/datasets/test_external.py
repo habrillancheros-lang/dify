@@ -170,7 +170,7 @@ class TestExternalApiTemplateListApi:
                 return_value=([api_item], 3),
             ) as get_external_knowledge_apis,
         ):
-            resp, status = method(api, "tenant-1")
+            resp, status = method(api, MagicMock(), "tenant-1")
 
         assert status == 200
         assert resp == {
@@ -180,7 +180,7 @@ class TestExternalApiTemplateListApi:
             "total": 3,
             "page": 2,
         }
-        get_external_knowledge_apis.assert_called_once_with(2, 1, "tenant-1", "vector")
+        get_external_knowledge_apis.assert_called_once_with(2, 1, "tenant-1", "vector", session=ANY)
 
     def test_post_success_uses_validated_payload_and_returns_template(self, app: Flask, current_user: Account):
         api = ExternalApiTemplateListApi()
@@ -578,7 +578,7 @@ class TestExternalApiTemplateListApiAdvanced:
                 return_value=(templates, 25),
             ) as get_external_knowledge_apis,
         ):
-            resp, status = method(api, "tenant-1")
+            resp, status = method(api, MagicMock(), "tenant-1")
 
         assert status == 200
         assert resp == {
@@ -588,7 +588,7 @@ class TestExternalApiTemplateListApiAdvanced:
             "total": 25,
             "page": 2,
         }
-        get_external_knowledge_apis.assert_called_once_with(2, 3, "tenant-1", None)
+        get_external_knowledge_apis.assert_called_once_with(2, 3, "tenant-1", None, session=ANY)
 
 
 class TestExternalDatasetCreateApiAdvanced:

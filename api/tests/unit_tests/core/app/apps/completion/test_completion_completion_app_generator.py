@@ -317,7 +317,11 @@ class TestCompletionAppGenerator:
         flask_app.app_context.return_value = contextlib.nullcontext()
 
         session = mocker.MagicMock()
-        mocker.patch.object(module.db, "session", session)
+        session_context = mocker.MagicMock()
+        session_context.__enter__.return_value = session
+        session_maker = mocker.patch.object(module.session_factory, "get_session_maker").return_value
+        session_maker.begin.return_value = session_context
+        mocker.patch.object(module.db, "session")
 
         mocker.patch.object(generator, "_get_message", return_value=MagicMock())
 
@@ -328,7 +332,6 @@ class TestCompletionAppGenerator:
         queue_manager = MagicMock()
         generator._generate_worker(
             flask_app=flask_app,
-            session=session,
             application_generate_entity=MagicMock(),
             queue_manager=queue_manager,
             message_id="msg",
