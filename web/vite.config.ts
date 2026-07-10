@@ -35,6 +35,7 @@ export default defineConfig(({ mode }) => {
         ]
       : isStorybook
         ? [
+            tailwindcss(),
             react(),
           ]
         : [
@@ -57,10 +58,12 @@ export default defineConfig(({ mode }) => {
           ],
     resolve: {
       tsconfigPaths: true,
-      alias: [
-        // Use the base64 build in Vite-based pipelines (vinext/vitest) to avoid wasm loader incompatibilities.
-        { find: /^loro-crdt$/, replacement: 'loro-crdt/base64' },
-      ],
+      alias: isStorybook
+        ? []
+        : [
+            // Use the base64 build in Vite-based pipelines (vinext/vitest) to avoid wasm loader incompatibilities.
+            { find: /^loro-crdt$/, replacement: 'loro-crdt/base64' },
+          ],
     },
 
     // vinext related config
